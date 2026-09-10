@@ -5,8 +5,9 @@ This guide keeps coding agents aligned with the current architecture. Read it be
 ## Read first
 
 1. [`docs/architecture.md`](docs/architecture.md) for runtime flow, ownership, and dependency direction.
-2. [`README.md`](README.md) for user-visible behavior, supported configuration files, and development commands.
-3. The relevant tests beside the code being changed.
+2. [`docs/contributing.md`](docs/contributing.md) for development commands and contribution workflow.
+3. [`README.md`](README.md) for user-visible behavior and supported configuration files.
+4. The relevant tests beside the code being changed.
 
 Repository shell instructions live in `/home/andrecrjr/.codex/RTK.md` in this environment. Prefix shell commands with `rtk`.
 

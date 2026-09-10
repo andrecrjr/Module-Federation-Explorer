@@ -57,6 +57,23 @@ suite('Graph webview message handler', () => {
     }
   });
 
+  test('forwards persisted graph positions', () => {
+    let received: unknown;
+    const handler = new WebviewMessageHandler(
+      {} as vscode.ExtensionContext,
+      () => {},
+      positions => {
+        received = positions;
+      }
+    );
+    handler.handleMessage({
+      command: 'nodePositionsChanged',
+      positions: { 'host-id': { x: 100, y: 200 } }
+    });
+
+    assert.deepStrictEqual(received, { 'host-id': { x: 100, y: 200 } });
+  });
+
   test('shows all available node details for a view-details action', async () => {
     const details: string[] = [];
     const restoreQuickPick = replaceMethod(vscode.window, 'showQuickPick', () => Promise.resolve('View Details'));

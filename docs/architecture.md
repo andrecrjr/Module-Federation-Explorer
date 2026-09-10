@@ -345,7 +345,7 @@ It tracks these terminals, stops/disposes them, handles VS Code close events, an
 
 Application IDs combine hashes of root/config paths, app name, and config type. Remote matching is exact first, then case-insensitive. Ambiguous case-insensitive matches produce a diagnostic and are not linked. Self-references are skipped with a warning. Shared dependency nodes appear only when a dependency is present in more than one application; `[DYNAMIC_SHARED]` is not collapsed into a shared node.
 
-`DependencyGraphManager` owns the panel lifecycle and delegates HTML generation/message handling. `webview/template.ts` converts `from`/`to` edges into D3 `source`/`target` links, serializes data safely for a script element, and loads bundled D3 before CDN fallbacks. `webview/handlers.ts` validates `error`, `loaded`, and `nodeClick` messages before handling them. Workspace app nodes can open their associated config file.
+`DependencyGraphManager` owns the panel lifecycle and delegates HTML generation/message handling. `webview/template.ts` converts `from`/`to` edges into D3 `source`/`target` links, serializes data safely for a script element, and loads bundled D3 before CDN fallbacks. `webview/handlers.ts` validates `error`, `loaded`, `nodePositionsChanged`, and `nodeClick` messages before handling them. Dragged node positions are persisted in `workspaceState` and cleared by Reset View. Workspace app nodes can open their associated config file.
 
 ## Onboarding, welcome, and feedback
 

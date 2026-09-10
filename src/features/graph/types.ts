@@ -19,6 +19,13 @@ export interface DependencyGraphNode {
   group?: string;
 }
 
+export interface GraphNodePosition {
+  x: number;
+  y: number;
+}
+
+export type GraphNodePositions = Record<string, GraphNodePosition>;
+
 export interface DependencyGraphEdge {
   from: string;
   to: string;

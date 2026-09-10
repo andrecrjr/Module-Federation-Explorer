@@ -33,7 +33,7 @@ Use it when you are:
 - switching between local host and remote development sessions;
 - combining workspace applications with remotes deployed somewhere else.
 
-It is a local development companion, not a production runtime monitor. It reads supported configuration source, builds a normalized view, and manages the local commands you choose to run.
+It is a local development companion, not a production runtime monitor. It brings together the information already present in your workspace and manages the local commands you choose to run.
 
 ## See it in action
 
@@ -49,7 +49,7 @@ Open the graph to see consumes, exposes, shares, and bidirectional relationships
 
 ![Module Federation dependency graph showing hosts and remotes](./media/dependency-graph.png)
 
-The graph also supports reset view, physics on/off, export to JSON, node details, and opening a workspace application's configuration file.
+The graph also supports reset view, physics on/off, export to JSON, node details, and opening a workspace application's configuration file. Dragged node positions persist for the workspace until Reset View is used.
 
 ## Quick start
 
@@ -106,11 +106,11 @@ The graph makes these relationships visible:
 
 ### Live updates and persistence
 
-The extension watches supported federation configuration files, `mf-manifest.json`, and both the current and legacy root configuration filenames. Changes are debounced for 500 ms before reloading. Root folders, host commands, remote folders, remote commands, external remotes, and explicit manifest sources are persisted in JSON; freshly discovered configuration and manifests remain separate from those saved settings.
+The extension updates when supported federation configuration files and manifests change. Your selected root folders, host commands, remote folders, remote commands, external remotes, and manifest sources are kept between sessions.
 
 ## Supported configuration files
 
-Discovery uses static AST analysis. It reads configuration source without executing project code.
+Use the Explorer with Webpack, Rspack, Vite, Rsbuild, and Modern.js Module Federation projects.
 
 | Configuration type | Files | Recognized shape |
 | --- | --- | --- |
@@ -120,7 +120,7 @@ Discovery uses static AST analysis. It reads configuration source without execut
 | Rsbuild | `rsbuild.config.js`, `rsbuild.config.ts` | `moduleFederation.options` or a federation plugin |
 | Modern.js | `module-federation.config.js`, `module-federation.config.ts`, `modern.config.js`, `modern.config.ts` | `createModuleFederationConfig({ ... })` |
 
-The shared extractor reads `name`, `remotes`, `exposes`, and `shared` values. Literal values are preserved. Dynamic values are represented with placeholders such as `[ENV: env.REMOTE_URL]`, `[VAR: REMOTE_URL]`, `[FUNC: getUrl()]`, or `[DYNAMIC_URL]`; the extension never evaluates them.
+The Explorer shows the relationships and values it can identify from each supported project. Values that depend on runtime environment or functions may appear as placeholders.
 
 ## Root configuration
 
@@ -187,7 +187,7 @@ Optional per-root settings store host commands, local remote overrides, and exte
 }
 ```
 
-Discovered federation data and saved user settings are separate. On reload, saved remote folders and commands are overlaid onto a fresh discovery result. External remotes exist only in the saved root configuration and are added during hydration.
+The Explorer combines newly discovered project information with your saved choices when it reloads.
 
 ## Common workflows
 
@@ -207,16 +207,16 @@ Discovered federation data and saved user settings are separate. On reload, save
 
 ### Graph
 
-The graph is derived from the current configurations. Click a workspace application node to view details or open its configuration file. The bundled D3.js file is used first, with CDN fallbacks available if needed.
+Click a workspace application node to view details or open its configuration file.
 
 ## Important boundaries and troubleshooting
 
 - **The tree is empty:** add a host folder, or wait for onboarding to detect supported projects. Detected projects are suggestions; they are not all added automatically.
-- **A configuration is not recognized:** confirm the filename and recognized shape in the support table. The extension reads source statically and does not run arbitrary configuration code.
+- **A configuration is not recognized:** confirm the filename and supported project type in the support table. Projects that build their settings at runtime may show placeholders for values the Explorer cannot identify.
 - **A URL or path shows a placeholder:** the value is dynamic. Placeholders are intentional because the extension does not evaluate environment variables, functions, or other runtime expressions.
 - **A local remote cannot be started:** configure a valid project folder and its build/start commands. External remotes are represented by their URL and are not started as local processes.
 - **A file has a parse problem:** the affected file produces a diagnostic, while valid configurations from other roots can still load.
-- **A manifest cannot be loaded:** check its local path or URL and inspect the output diagnostics. HTTP(S) loading is bounded, does not send cookies or authorization headers, and rejects oversized responses.
+- **A manifest cannot be loaded:** check its local path or URL and inspect the output diagnostics. Other valid projects and manifests remain available.
 
 ## Commands
 
@@ -229,79 +229,13 @@ Most actions are available from the Explorer view toolbar, the host/remote conte
 | Remotes | Edit remote folder or commands, start/stop remote, add/remove external remote |
 | Graph | Show dependency graph, reset or export the graph from the graph panel |
 
-The contributed command IDs and menu conditions are maintained in [`package.json`](package.json).
-
 ## Requirements
 
 - Visual Studio Code 1.80 or newer.
 - Node.js and a package manager (`npm`, `pnpm`, or `yarn`) for projects managed by the extension.
 - A workspace containing supported Module Federation configuration files.
 
-Node.js 24 is used for repository development and CI. The extension itself runs inside the VS Code extension host.
-
-## Development
-
-```bash
-make setup
-make check
-```
-
-Useful Make targets:
-
-| Target | Purpose |
-| --- | --- |
-| `make setup` | Install locked dependencies |
-| `make run` | Launch the VS Code Extension Development Host |
-| `make watch` | Rebuild the extension bundle on changes |
-| `make format` | Format supported files with Oxfmt |
-| `make format-check` | Check formatting without writing files |
-| `make lint` | Run Oxlint |
-| `make check` | Run formatting, lint, typecheck, and headless tests |
-| `make vsce` | Build and package a `.vsix` with VSCE |
-| `make install` | Install the generated `.vsix` in VS Code |
-
-Equivalent npm scripts include:
-
-```bash
-npm run format
-npm run format:check
-npm run watch
-npm run lint
-npm run typecheck
-npm run compile
-npm run package
-npm run clean:test
-npm run test:headless
-npm run test:coverage
-npm run test:manual
-npm run test:ui
-npm run test:ui:headless
-npm run vsce
-```
-
-Desktop UI tests use VS Code Extension Tester and need a graphical display. On headless Linux, use `npm run test:ui:headless`.
-
-`make package` is kept as an alias for `make vsce`. The generated `.vsix` can be installed with `make install` or through the VS Code Extensions view.
-
-### Measure extension startup
-
-The performance benchmark compares two Git refs in clean VS Code test hosts. It reports median and p95 timings for activation return, static-tree readiness, complete application data, registration milestones, runner time, and compile time. It uses an external tree-provider probe, so `master` does not need the refactor’s test or instrumentation files.
-
-```bash
-rtk npm run perf:extension -- --base master --head feature/refactoring --runs 5 --mode cold,warm
-```
-
-Run `npm run test:performance-cli` to test the report parser and statistics helpers.
-
-## Documentation map
-
-- [`docs/architecture.md`](docs/architecture.md): runtime architecture, boundaries, data flow, and extension points.
-- [`AGENTS.md`](AGENTS.md): repository guidance for coding agents.
-- [`roadmap.md`](roadmap.md): active product and technical backlog.
-
-## Contributing
-
-Pull requests are welcome. Keep changes focused, preserve strict TypeScript boundaries, add or update tests for behavior changes, and use Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`). See the architecture and agent guides before changing cross-feature behavior.
+For development and contribution instructions, see the [contributing and development guide](docs/contributing.md).
 
 ## Support and license
 

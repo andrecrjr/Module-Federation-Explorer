@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import type { ModuleFederationConfig } from '../../federation/types';
-import type { DependencyGraph, GraphDiagnostic } from './types';
+import type { DependencyGraph, GraphDiagnostic, GraphNodePositions } from './types';
 import { GraphGenerator } from './generator';
 import { generateWebviewContent } from './webview/template';
 import { WebviewMessageHandler } from './webview/handlers';
@@ -11,6 +11,7 @@ import { WebviewMessageHandler } from './webview/handlers';
  * to specialized modules.
  */
 export class DependencyGraphManager {
+  private static readonly graphPositionStateKey = 'moduleFederationExplorer.graphNodePositions';
   private _panel: vscode.WebviewPanel | undefined;
   private readonly generator: GraphGenerator;
   private readonly messageHandler: WebviewMessageHandler;
@@ -21,7 +22,9 @@ export class DependencyGraphManager {
     log: (message: string) => void = () => {}
   ) {
     this.generator = new GraphGenerator();
-    this.messageHandler = new WebviewMessageHandler(context, log);
+    this.messageHandler = new WebviewMessageHandler(context, log, positions => {
+      void this.context.workspaceState.update(DependencyGraphManager.graphPositionStateKey, positions);
+    });
   }
 
   /**
@@ -96,6 +99,10 @@ export class DependencyGraphManager {
    * Delegates to the template generator.
    */
   private updateWebviewContent(webview: vscode.Webview, graph: DependencyGraph): void {
-    webview.html = generateWebviewContent(webview, this.context.extensionPath, graph);
+    const positions = this.context.workspaceState.get<GraphNodePositions>(
+      DependencyGraphManager.graphPositionStateKey,
+      {}
+    );
+    webview.html = generateWebviewContent(webview, this.context.extensionPath, graph, positions);
   }
 }

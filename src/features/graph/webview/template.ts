@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
-import type { DependencyGraph, D3GraphData } from '../types';
+import type { DependencyGraph, D3GraphData, GraphNodePositions } from '../types';
 
 export const LARGE_GRAPH_NODE_THRESHOLD = 150;
 export const LARGE_GRAPH_EDGE_THRESHOLD = 300;
@@ -23,7 +23,12 @@ export function serializeForScript(value: unknown): string {
  * Generate the full HTML/CSS/JS for the D3.js dependency graph webview.
  * Extracted from the monolithic DependencyGraphManager.getWebviewContent().
  */
-export function generateWebviewContent(webview: vscode.Webview, extensionPath: string, graph: DependencyGraph): string {
+export function generateWebviewContent(
+  webview: vscode.Webview,
+  extensionPath: string,
+  graph: DependencyGraph,
+  savedNodePositions: GraphNodePositions = {}
+): string {
   const d3GraphData: D3GraphData = {
     nodes: graph.nodes,
     links: graph.edges.map(edge => ({
@@ -199,9 +204,12 @@ export function generateWebviewContent(webview: vscode.Webview, extensionPath: s
         const graphRawData = ${serializeForScript(d3GraphData)};
         let simulation;
         let svg, g, zoom;
+        let graphData;
+        let nodePositions = ${serializeForScript(savedNodePositions)};
         let physicsEnabled = true;
         const adaptivePhysics = ${shouldUseAdaptivePhysics(graph.nodes.length, graph.edges.length)};
         const vscodeApi = typeof acquireVsCodeApi === 'function' ? acquireVsCodeApi() : undefined;
+        const draggedNodes = new WeakSet();
 
         if (graphRawData.nodes.length === 0) {
             document.getElementById('loading').style.display = 'none';
@@ -248,6 +256,32 @@ export function generateWebviewContent(webview: vscode.Webview, extensionPath: s
 
         function resetZoom() {
             if (svg && zoom) { svg.transition().duration(750).call(zoom.transform, d3.zoomIdentity); }
+            resetGraphPositions();
+        }
+
+        function applySavedNodePositions(nodes) {
+            const positions = nodePositions;
+            nodes.forEach(node => {
+                const position = positions[node.id];
+                if (position && Number.isFinite(position.x) && Number.isFinite(position.y)) {
+                    node.x = position.x;
+                    node.y = position.y;
+                }
+            });
+        }
+
+        function saveNodePosition(d) {
+            if (!Number.isFinite(d.x) || !Number.isFinite(d.y)) return;
+            nodePositions[d.id] = { x: d.x, y: d.y };
+            try { vscodeApi?.postMessage({ command: 'nodePositionsChanged', positions: nodePositions }); } catch (_) {}
+        }
+
+        function resetGraphPositions() {
+            nodePositions = {};
+            try { vscodeApi?.postMessage({ command: 'nodePositionsChanged', positions: nodePositions }); } catch (_) {}
+            if (!simulation || !graphData) return;
+            graphData.nodes.forEach(node => { node.fx = null; node.fy = null; delete node.x; delete node.y; });
+            simulation.nodes(graphData.nodes).alpha(1).restart();
         }
 
         function togglePhysics() {
@@ -294,7 +328,8 @@ export function generateWebviewContent(webview: vscode.Webview, extensionPath: s
         function initializeGraph() {
             try {
                 document.getElementById('loading').style.display = 'none';
-                const graphData = { nodes: graphRawData.nodes, links: graphRawData.links };
+                graphData = { nodes: graphRawData.nodes, links: graphRawData.links };
+                applySavedNodePositions(graphData.nodes);
                 updateStats(graphData.nodes);
 
                 const width = window.innerWidth, height = window.innerHeight;
@@ -384,9 +419,18 @@ export function generateWebviewContent(webview: vscode.Webview, extensionPath: s
                 nodeGroups.append('text').attr('class', 'node-label').attr('dy', 5)
                     .text(d => { const max = d.type === 'exposed-module' ? 8 : 12; return d.label.length > max ? d.label.substring(0, max) + '...' : d.label; });
 
-                function dragstarted(e, d) { if (!e.active && physicsEnabled) simulation.alphaTarget(0.3).restart(); d.fx = d.x; d.fy = d.y; }
-                function dragged(e, d) { d.fx = e.x; d.fy = e.y; }
-                function dragended(e, d) { if (!e.active && physicsEnabled) simulation.alphaTarget(0); }
+                function dragstarted(e, d) { if (!e.active && physicsEnabled) simulation.alphaTarget(0.3).restart(); }
+                function dragged(e, d) { draggedNodes.add(d); d.fx = e.x; d.fy = e.y; }
+                function dragended(e, d) {
+                    if (draggedNodes.has(d)) {
+                        d.x = e.x;
+                        d.y = e.y;
+                        saveNodePosition(d);
+                    }
+                    draggedNodes.delete(d);
+                    if (!e.active && physicsEnabled) simulation.alphaTarget(0);
+                    d.fx = null; d.fy = null;
+                }
 
                 function showTooltip(event, d) {
                     let c = \`<h4>\${d.label}</h4><div class="detail"><strong>Type:</strong> \${d.type.replace('-', ' ')}</div><div class="detail"><strong>Config:</strong> \${d.configType}</div>\`;

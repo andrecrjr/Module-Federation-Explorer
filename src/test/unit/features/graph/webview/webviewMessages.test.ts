@@ -38,6 +38,10 @@ suite('Graph webview message validation', () => {
     assert.strictEqual(isWebviewMessage({ command: 'error', text: 'D3 failed' }), true);
     assert.strictEqual(isWebviewMessage({ command: 'loaded' }), true);
     assert.strictEqual(isWebviewMessage({ command: 'loaded', metadata: { nodeCount: 2 } }), true);
+    assert.strictEqual(
+      isWebviewMessage({ command: 'nodePositionsChanged', positions: { 'host-id': { x: 100, y: 200 } } }),
+      true
+    );
   });
 
   test('rejects invalid optional node fields instead of trusting the webview', () => {
@@ -50,5 +54,9 @@ suite('Graph webview message validation', () => {
     assert.strictEqual(isWebviewMessage({ command: 'nodeClick', node: { ...node, size: '2' } }), false);
     assert.strictEqual(isWebviewMessage({ command: 'nodeClick', node: { ...node, status: 'running-now' } }), false);
     assert.strictEqual(isWebviewMessage({ command: 'nodeClick', node: { ...node, exposedModules: ['ok', 1] } }), false);
+    assert.strictEqual(
+      isWebviewMessage({ command: 'nodePositionsChanged', positions: { 'host-id': { x: '100', y: 200 } } }),
+      false
+    );
   });
 });

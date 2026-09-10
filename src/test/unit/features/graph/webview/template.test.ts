@@ -51,6 +51,27 @@ suite('Graph webview template', () => {
     assert.match(html, /aria-label', d =>/);
   });
 
+  test('does not leave nodes fixed after dragging', () => {
+    const webview = {
+      cspSource: 'vscode-resource://test',
+      asWebviewUri: () => vscode.Uri.parse('vscode-resource://test/d3.min.js')
+    } as unknown as vscode.Webview;
+    const html = generateWebviewContent(webview, '/extension', graph, { 'host-id': { x: 100, y: 200 } });
+
+    assert.doesNotMatch(html, /function dragstarted\(e, d\) \{[^}]*d\.fx/);
+    assert.match(html, /function dragged\(e, d\) \{ draggedNodes\.add\(d\); d\.fx = e\.x; d\.fy = e\.y; \}/);
+    assert.match(
+      html,
+      /function dragended\(e, d\) \{[\s\S]*?saveNodePosition\(d\);[\s\S]*?d\.fx = null; d\.fy = null;/
+    );
+    assert.match(html, /let nodePositions = \{"host-id":\{"x":100,"y":200\}\};/);
+    assert.match(html, /function saveNodePosition\(d\)/);
+    assert.match(html, /command: 'nodePositionsChanged'/);
+    assert.match(html, /function resetGraphPositions\(\)/);
+    assert.match(html, /nodePositions = \{\};/);
+    assert.doesNotMatch(html, /localStorage/);
+  });
+
   test('uses adaptive physics only beyond the large-graph thresholds', () => {
     assert.strictEqual(shouldUseAdaptivePhysics(LARGE_GRAPH_NODE_THRESHOLD, LARGE_GRAPH_EDGE_THRESHOLD), false);
     assert.strictEqual(shouldUseAdaptivePhysics(LARGE_GRAPH_NODE_THRESHOLD + 1, 0), true);

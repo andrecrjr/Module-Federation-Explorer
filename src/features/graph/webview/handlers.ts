@@ -1,9 +1,10 @@
 import * as vscode from 'vscode';
-import type { DependencyGraphNode } from '../types';
+import type { DependencyGraphNode, GraphNodePositions } from '../types';
 
 export type WebviewMessage =
   | { command: 'error'; text: string }
   | { command: 'loaded'; metadata?: Record<string, unknown> }
+  | { command: 'nodePositionsChanged'; positions: GraphNodePositions }
   | { command: 'nodeClick'; node: DependencyGraphNode };
 
 /**
@@ -12,7 +13,8 @@ export type WebviewMessage =
 export class WebviewMessageHandler {
   constructor(
     private readonly context: vscode.ExtensionContext,
-    private readonly log: (message: string) => void = () => {}
+    private readonly log: (message: string) => void = () => {},
+    private readonly onNodePositionsChanged: (positions: GraphNodePositions) => void = () => {}
   ) {}
 
   /**
@@ -31,6 +33,10 @@ export class WebviewMessageHandler {
         if (message.metadata) {
           this.log(`Graph metadata: ${JSON.stringify(message.metadata)}`);
         }
+        break;
+
+      case 'nodePositionsChanged':
+        this.onNodePositionsChanged(message.positions);
         break;
 
       case 'nodeClick':
@@ -115,6 +121,9 @@ export function isWebviewMessage(message: unknown): message is WebviewMessage {
     const metadata = (message as { metadata?: unknown }).metadata;
     return metadata === undefined || isRecord(metadata);
   }
+  if (command === 'nodePositionsChanged') {
+    return isGraphNodePositions((message as { positions?: unknown }).positions);
+  }
   if (command !== 'nodeClick') return false;
 
   const node = (message as { node?: unknown }).node;
@@ -149,6 +158,20 @@ function isDependencyGraphNode(value: unknown): value is DependencyGraphNode {
 
 function isStringArray(value: unknown): value is string[] {
   return Array.isArray(value) && value.every(item => typeof item === 'string');
+}
+
+function isGraphNodePositions(value: unknown): value is GraphNodePositions {
+  return (
+    isRecord(value) &&
+    Object.values(value).every(
+      position =>
+        isRecord(position) &&
+        typeof position.x === 'number' &&
+        Number.isFinite(position.x) &&
+        typeof position.y === 'number' &&
+        Number.isFinite(position.y)
+    )
+  );
 }
 
 function isGraphNodeType(value: unknown): value is DependencyGraphNode['type'] {
