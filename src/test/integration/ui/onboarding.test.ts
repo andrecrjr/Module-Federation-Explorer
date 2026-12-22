@@ -3,7 +3,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { afterEach, suite, suiteSetup, test } from 'mocha';
 import { By } from 'selenium-webdriver';
-import { EditorView, WebView, Workbench } from 'vscode-extension-tester';
+import { EditorView, WebView } from 'vscode-extension-tester';
 import {
   clickWhenReady,
   closeEditorsAndTerminals,
@@ -81,9 +81,11 @@ suite('Desktop onboarding UI smoke test', function (this: Mocha.Suite) {
         return false;
       }
     });
-    assert.equal(
-      (await new Workbench().getEditorView().getOpenEditorTitles()).includes('Module Federation Setup'),
-      false
+    // The panel closes after the saved configuration is loaded, which is later than the file is written.
+    await waitFor(
+      async () => !(await new EditorView().getOpenEditorTitles()).includes('Module Federation Setup'),
+      15000,
+      'Onboarding panel did not close after setup'
     );
   });
 });
