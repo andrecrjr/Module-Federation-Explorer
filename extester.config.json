@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/vscode-extension-tester/resources/extester.schema.json",
+  "setup": {
+    "vscodeVersion": "1.135.0",
+    "type": "stable",
+    "storage": ".test-resources/configured",
+    "extensionsDir": ".test-extensions/configured"
+  },
+  "run": {
+    "testFiles": ["./out/ui-test/test/integration/ui/configured.test.js"],
+    "resources": [],
+    "vscodeVersion": "1.135.0",
+    "storage": ".test-resources/configured",
+    "extensionsDir": ".test-extensions/configured",
+    "settings": "./src/test/fixtures/ui-settings.json"
+  }
+}

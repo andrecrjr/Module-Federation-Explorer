@@ -1,10 +1,11 @@
 {
     "name": "mf-explorer",
     "displayName": "Module Federation Explorer",
-    "description": "Explore your module federation's projects in a tree or graph view, inspect dependencies, and manage all in your own terminals",
-    "version": "2.3.0",
+    "description": "Visualize Module Federation topology, inspect hosts and remotes, and run local apps in VS Code",
+    "version": "2.3.1",
     "engines": {
-        "vscode": "^1.80.0"
+        "vscode": "^1.80.0",
+        "node": ">=18.18.0"
     },
     "repository": {
         "type": "git",
@@ -22,19 +23,60 @@
     "activationEvents": [
         "workspaceContains:**/webpack.config.js",
         "workspaceContains:**/webpack.config.ts",
+        "workspaceContains:**/webpack.config.mjs",
+        "workspaceContains:**/webpack.config.mts",
+        "workspaceContains:**/webpack.config.cjs",
+        "workspaceContains:**/webpack.config.cts",
         "workspaceContains:**/vite.config.js",
         "workspaceContains:**/vite.config.ts",
+        "workspaceContains:**/vite.config.mjs",
+        "workspaceContains:**/vite.config.mts",
+        "workspaceContains:**/vite.config.cjs",
+        "workspaceContains:**/vite.config.cts",
         "workspaceContains:**/rsbuild.config.js",
         "workspaceContains:**/rsbuild.config.ts",
+        "workspaceContains:**/rsbuild.config.mjs",
+        "workspaceContains:**/rsbuild.config.mts",
+        "workspaceContains:**/rsbuild.config.cjs",
+        "workspaceContains:**/rsbuild.config.cts",
         "workspaceContains:**/rspack.config.js",
         "workspaceContains:**/rspack.config.ts",
+        "workspaceContains:**/rspack.config.mjs",
+        "workspaceContains:**/rspack.config.mts",
+        "workspaceContains:**/rspack.config.cjs",
+        "workspaceContains:**/rspack.config.cts",
         "workspaceContains:**/modern.config.js",
         "workspaceContains:**/modern.config.ts",
+        "workspaceContains:**/modern.config.mjs",
+        "workspaceContains:**/modern.config.mts",
+        "workspaceContains:**/modern.config.cjs",
+        "workspaceContains:**/modern.config.cts",
         "workspaceContains:**/module-federation.config.js",
         "workspaceContains:**/module-federation.config.ts",
+        "workspaceContains:**/module-federation.config.mjs",
+        "workspaceContains:**/module-federation.config.mts",
+        "workspaceContains:**/module-federation.config.cjs",
+        "workspaceContains:**/module-federation.config.cts",
+        "workspaceContains:**/modulefederation.config.js",
+        "workspaceContains:**/modulefederation.config.ts",
+        "workspaceContains:**/modulefederation.config.mjs",
+        "workspaceContains:**/modulefederation.config.mts",
+        "workspaceContains:**/modulefederation.config.cjs",
+        "workspaceContains:**/modulefederation.config.cts",
+        "workspaceContains:**/federation.config.js",
+        "workspaceContains:**/federation.config.ts",
+        "workspaceContains:**/federation.config.mjs",
+        "workspaceContains:**/federation.config.mts",
+        "workspaceContains:**/federation.config.cjs",
+        "workspaceContains:**/federation.config.cts",
+        "workspaceContains:**/mf-manifest.json",
+        "workspaceContains:**/.vscode/mf-explorer.json",
         "workspaceContains:**/.vscode/mf-explorer.roots.json"
     ],
     "main": "./dist/extension.js",
+    "bin": {
+        "mfx": "./dist/mfx.js"
+    },
     "contributes": {
         "views": {
             "explorer": [
@@ -54,7 +96,7 @@
         "commands": [
             {
                 "command": "moduleFederation.refresh",
-                "title": "Refresh",
+                "title": "Refresh Module Federation Explorer",
                 "icon": "$(refresh)"
             },
             {
@@ -204,9 +246,24 @@
                     "group": "rootApp@1"
                 },
                 {
+                    "command": "moduleFederation.startRootApp",
+                    "when": "view == moduleFederation && (viewItem == rootFolder || viewItem == configurableRootApp || viewItem == runningRootApp)",
+                    "group": "rootApp@2"
+                },
+                {
+                    "command": "moduleFederation.stopRootApp",
+                    "when": "view == moduleFederation && viewItem == runningRootApp",
+                    "group": "rootApp@3"
+                },
+                {
                     "command": "moduleFederation.addExternalRemote",
                     "when": "view == moduleFederation && viewItem == remotesFolder",
                     "group": "inline"
+                },
+                {
+                    "command": "moduleFederation.addExternalRemote",
+                    "when": "view == moduleFederation && viewItem == remotesFolder",
+                    "group": "remote@1"
                 },
                 {
                     "command": "moduleFederation.startRemote",
@@ -220,9 +277,19 @@
                     "icon": "$(gear)"
                 },
                 {
+                    "command": "moduleFederation.startRemote",
+                    "when": "view == moduleFederation && (viewItem == remote || viewItem == unconfiguredRemote)",
+                    "group": "remote@2"
+                },
+                {
                     "command": "moduleFederation.stopRemote",
                     "when": "view == moduleFederation && viewItem == runningRemote",
                     "group": "inline"
+                },
+                {
+                    "command": "moduleFederation.stopRemote",
+                    "when": "view == moduleFederation && viewItem == runningRemote",
+                    "group": "remote@3"
                 },
                 {
                     "command": "moduleFederation.editCommand",
@@ -234,18 +301,44 @@
                     "command": "moduleFederation.removeExternalRemote",
                     "when": "view == moduleFederation && viewItem == externalRemote",
                     "group": "inline"
+                },
+                {
+                    "command": "moduleFederation.removeExternalRemote",
+                    "when": "view == moduleFederation && viewItem == externalRemote",
+                    "group": "remote@4"
                 }
             ]
         }
     },
     "scripts": {
         "vscode:prepublish": "npm run package",
+        "prepare": "npm run package",
         "compile": "rspack",
         "watch": "rspack --watch",
         "package": "rspack --mode production",
-        "pretest": "npm run compile",
-        "test": "node ./out/test/runTest.js",
-        "lint": "eslint src --ext ts"
+        "pretest": "npm run compile && npm run compile:test",
+        "clean:test": "node scripts/clean-test-output.mjs",
+        "compile:test": "npm run clean:test && tsc -p tsconfig.test.json",
+        "compile:ui": "tsc -p tsconfig.ui-test.json",
+        "typecheck": "tsc --noEmit",
+        "test": "vscode-test",
+        "test:headless": "node scripts/run-vscode-tests.mjs test",
+        "test:performance-cli": "node --test scripts/performance-metrics.test.mjs",
+        "test:cli": "node scripts/smoke-cli.mjs",
+        "perf:extension": "node scripts/extension-performance.mjs",
+        "perf:algorithms": "npm run compile:test && node scripts/algorithm-performance.mjs",
+        "test:coverage": "node scripts/run-vscode-tests.mjs test -- --label unit-and-extension-tests --coverage --coverage-output reports/coverage && node scripts/check-coverage-baseline.mjs",
+        "test:manual": "npm run compile && npm run compile:test && vscode-test --label manual-flow-integration",
+        "prepare:ui:configured": "node out/ui-test/test/integration/ui/prepareConfiguredFixture.js",
+        "test:ui:configured": "npm run compile && npm run compile:ui && npm run prepare:ui:configured && extest setup-and-run --config extester.config.json",
+        "test:ui:onboarding": "npm run compile && npm run compile:ui && extest setup-and-run --config extester.onboarding.config.json",
+        "test:ui": "npm run compile && npm run compile:ui && npm run prepare:ui:configured && extest setup-and-run --config extester.config.json && extest setup-and-run --config extester.onboarding.config.json",
+        "test:ui:headless": "node scripts/run-vscode-tests.mjs run test:ui",
+        "format": "oxfmt src && oxfmt scripts && oxfmt .agents && oxfmt rspack.config.js && oxfmt .vscode-test.mjs && oxfmt .oxfmtrc.json",
+        "format:check": "oxfmt --check src && oxfmt --check scripts && oxfmt --check .agents && oxfmt --check rspack.config.js && oxfmt --check .vscode-test.mjs && oxfmt --check .oxfmtrc.json",
+        "lint": "oxlint src",
+        "lint:fix": "oxlint src --fix",
+        "vsce": "vsce package"
     },
     "devDependencies": {
         "@rspack/cli": "^1.2.8",
@@ -258,16 +351,25 @@
         "@semantic-release/release-notes-generator": "^14.1.0",
         "@types/d3": "^7.4.3",
         "@types/estraverse": "^5.1.3",
+        "@types/mocha": "^10.0.10",
         "@types/node": "^16.11.7",
         "@types/vscode": "^1.80.0",
         "@typescript-eslint/parser": "^8.27.0",
+        "@vscode/test-cli": "^0.0.15",
+        "@vscode/test-electron": "^3.1.0",
+        "@vscode/vsce": "^3.9.2",
         "conventional-changelog-conventionalcommits": "^9.2.0",
         "d3": "^7.8.5",
         "estraverse": "^5.3.0",
+        "mocha": "^11.8.0",
+        "oxfmt": "^0.65.0",
+        "oxlint": "^1.80.0",
         "semantic-release": "^25.0.3",
         "semantic-release-vsce": "^6.0.24",
+        "selenium-webdriver": "^4.46.0",
         "ts-loader": "^9.5.2",
-        "typescript": "^5.1.3"
+        "typescript": "^5.1.3",
+        "vscode-extension-tester": "^8.24.0"
     },
     "release": {
         "branches": [

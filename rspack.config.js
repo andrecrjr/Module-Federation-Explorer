@@ -1,39 +1,52 @@
 'use strict';
 
 const path = require('path');
+const rspack = require('@rspack/core');
 
 /**@type {import('@rspack/cli').Configuration}*/
 const config = {
-    target: 'node',
+  target: 'node',
 
-    entry: './src/index.ts',
-    output: {
-        path: path.resolve(__dirname, 'dist'),
-        filename: 'extension.js',
-        libraryTarget: "commonjs2",
-    },
-    devtool: 'source-map',
-    externals: {
-        vscode: "commonjs vscode",
-    },
-    resolve: {
-        extensions: ['.ts', '.js']
-    },
-    module: {
-        rules: [{
-            test: /\.ts$/,
-            exclude: /node_modules/,
-            loader: 'builtin:swc-loader',
-            options: {
-                jsc: {
-                    parser: {
-                        syntax: 'typescript',
-                    },
-                },
-            },
-            type: 'javascript/auto',
-        }]
-    },
-}
+  entry: {
+    extension: './src/index.ts',
+    mfx: './src/cli.ts'
+  },
+  output: {
+    path: path.resolve(__dirname, 'dist'),
+    filename: '[name].js',
+    libraryTarget: 'commonjs2'
+  },
+  devtool: 'source-map',
+  externals: {
+    vscode: 'commonjs vscode'
+  },
+  plugins: [
+    new rspack.BannerPlugin({
+      banner: '#!/usr/bin/env node',
+      raw: true,
+      include: /mfx\.js$/
+    })
+  ],
+  resolve: {
+    extensions: ['.ts', '.js']
+  },
+  module: {
+    rules: [
+      {
+        test: /\.ts$/,
+        exclude: /node_modules/,
+        loader: 'builtin:swc-loader',
+        options: {
+          jsc: {
+            parser: {
+              syntax: 'typescript'
+            }
+          }
+        },
+        type: 'javascript/auto'
+      }
+    ]
+  }
+};
 
 module.exports = config;
