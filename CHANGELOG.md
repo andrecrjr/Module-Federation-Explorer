@@ -1,3 +1,34 @@
+## [2.4.0](https://github.com/andrecrjr/module-federation-explorer/compare/2.3.0...2.4.0) (2026-12-22)
+
+### Features
+
+* add examples ([6197a9a](https://github.com/andrecrjr/module-federation-explorer/commit/6197a9a29622213942bbbd48d2749a0b885db256))
+* add manifest discovery and rename explorer config ([0ddc7c7](https://github.com/andrecrjr/module-federation-explorer/commit/0ddc7c7df1399e16b5048c86eae3d1dd24c10af3))
+* add mfx CLI and detect federation in any source file ([66d94a9](https://github.com/andrecrjr/module-federation-explorer/commit/66d94a92cfd02739ffbe5fc337eba8e5edca42d6))
+* enrich explorer with manifest tree data ([07616ec](https://github.com/andrecrjr/module-federation-explorer/commit/07616ecb069bec64da39c5919bcc310854bd0398))
+* update graphs ([eb44eb1](https://github.com/andrecrjr/module-federation-explorer/commit/eb44eb1c0e69dbe4323d5d9510a07d96c3b50e04))
+
+### Bug Fixes
+
+* align startup benchmark boundaries ([6617251](https://github.com/andrecrjr/module-federation-explorer/commit/66172514e7ff319e8aaa13779a250b82890861f9))
+* avoid VS Code UI startup resource race ([51b04a7](https://github.com/andrecrjr/module-federation-explorer/commit/51b04a731ee2b4cc2f8af3b878e5be8fb3f0a580))
+* await explorer initialization during activation ([bb18e15](https://github.com/andrecrjr/module-federation-explorer/commit/bb18e1549465e872976f1a7f5d8399e6e891e83e))
+* clean lint warnings and add extension tests ([b2f306e](https://github.com/andrecrjr/module-federation-explorer/commit/b2f306e20505892a9214f1bbd7a9051f88a69a26))
+* clean stale compiled test output ([4ed26fb](https://github.com/andrecrjr/module-federation-explorer/commit/4ed26fbcc2595791a45bf065e1c1e871e8f3b673))
+* **graph:** refactor monolithic dependencyGraph.ts into modular structure ([e681dff](https://github.com/andrecrjr/module-federation-explorer/commit/e681dff8636c6c4560049a5442a6d7ef17cba230))
+* handle missing performance measurements ([4221fc3](https://github.com/andrecrjr/module-federation-explorer/commit/4221fc38128e808aef05148bb9163902196ac618))
+* harden configured desktop UI startup ([a27c6b9](https://github.com/andrecrjr/module-federation-explorer/commit/a27c6b9d521837c31cf26fb08547d445e5ffdcb0))
+* preserve detected package manager commands ([00ecf01](https://github.com/andrecrjr/module-federation-explorer/commit/00ecf0186f2530d30a65603ed5bbca727ab1cfad))
+* stabilize configured UI fixture startup ([faf0a22](https://github.com/andrecrjr/module-federation-explorer/commit/faf0a22d9aee5d6fcb9fe174752957d0828ac8e8))
+* stabilize GitHub desktop test environment ([fe82496](https://github.com/andrecrjr/module-federation-explorer/commit/fe8249662ac00f1c9ca866e5bcf8e4a74a96e80c))
+* stabilize VS Code CI test startup ([557467b](https://github.com/andrecrjr/module-federation-explorer/commit/557467b96584736211fff828375198a721f4822b))
+* use deterministic desktop refresh command ([330fe30](https://github.com/andrecrjr/module-federation-explorer/commit/330fe30c7985c5223e421814a24fd11f9623fe8f))
+* wait for VS Code workbench startup ([d2e0ff8](https://github.com/andrecrjr/module-federation-explorer/commit/d2e0ff861bc51fcfd6b557e3124e7a41d84ed859))
+
+### Performance Improvements
+
+* optimize algorithmic scaling paths ([f79dbb6](https://github.com/andrecrjr/module-federation-explorer/commit/f79dbb6bad763aa41823b0f38882413e38e9e98b))
+
 ## [2.3.0](https://github.com/andrecrjr/module-federation-explorer/compare/2.2.0...2.3.0) (2026-03-17)
 
 ### Features

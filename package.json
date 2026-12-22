@@ -2,7 +2,7 @@
     "name": "mf-explorer",
     "displayName": "Module Federation Explorer",
     "description": "Visualize Module Federation topology, inspect hosts and remotes, and run local apps in VS Code",
-    "version": "2.3.1",
+    "version": "2.4.0",
     "engines": {
         "vscode": "^1.80.0",
         "node": ">=18.18.0"
