@@ -20,7 +20,9 @@ jobs:
           cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: |
+          npm ci
+          npm run package
 
       - name: Prepare Linux desktop test environment
         run: |
@@ -101,9 +103,13 @@ jobs:
           node-version: 24.x
           cache: npm
 
-      # The prepare script builds dist/mfx.js.
       - name: Install dependencies and build
-        run: npm ci
+        run: |
+          npm ci
+          npm run package:cli
+
+      - name: Check committed CLI bundle
+        run: git diff --exit-code -- dist/mfx.js
 
       - name: Pack CLI
         run: npm pack --ignore-scripts --pack-destination "$RUNNER_TEMP"

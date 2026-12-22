@@ -18,6 +18,11 @@ jobs:
 
       - run: npm install
 
+      - run: npm run package:extension
+
+      # Use the cli scope only for CLI-specific files. Changes to shared parser, discovery,
+      # graph, or configuration code can affect the extension and need its normal release.
+      # Semantic-release ignores cli-scoped commits for extension releases.
       # Execute Semantic Release to auto-bump version, create GitHub Release + Tag, and publish
       - name: Semantic Release
         env:

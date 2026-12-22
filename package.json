@@ -311,11 +311,12 @@
         }
     },
     "scripts": {
-        "vscode:prepublish": "npm run package",
-        "prepare": "npm run package",
+        "vscode:prepublish": "npm run package:extension",
         "compile": "rspack",
         "watch": "rspack --watch",
         "package": "rspack --mode production",
+        "package:cli": "rspack --mode production --env target=cli",
+        "package:extension": "rspack --mode production --env target=extension",
         "pretest": "npm run compile && npm run compile:test",
         "clean:test": "node scripts/clean-test-output.mjs",
         "compile:test": "npm run clean:test && tsc -p tsconfig.test.json",
@@ -380,7 +381,13 @@
             [
                 "@semantic-release/commit-analyzer",
                 {
-                    "preset": "conventionalcommits"
+                    "preset": "conventionalcommits",
+                    "releaseRules": [
+                        {
+                            "scope": "cli",
+                            "release": false
+                        }
+                    ]
                 }
             ],
             [

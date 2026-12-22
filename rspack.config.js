@@ -49,4 +49,12 @@ const config = {
   }
 };
 
-module.exports = config;
+module.exports = env => ({
+  ...config,
+  entry:
+    env?.target === 'cli'
+      ? { mfx: config.entry.mfx }
+      : env?.target === 'extension'
+        ? { extension: config.entry.extension }
+        : config.entry
+});

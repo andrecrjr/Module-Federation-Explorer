@@ -7,7 +7,8 @@ node_modules/
 .env.production.local
 yarn.lock
 out/
-dist/
+dist/*
+!dist/mfx.js
 .vscode-test/
 .test-resources/
 .test-extensions/
