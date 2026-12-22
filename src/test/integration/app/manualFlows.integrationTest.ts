@@ -55,7 +55,10 @@ suite('Manual flow integration', () => {
       if (!treeRoots[0] || !('path' in treeRoots[0])) throw new Error('Expected root folder tree item');
       assert.strictEqual(treeRoots[0].path, path.join(workspacePath, 'host'));
       const manifestFolder = treeRoots[1];
-      assert.strictEqual(manifestFolder && 'type' in manifestFolder ? manifestFolder.type : undefined, 'manifestsFolder');
+      assert.strictEqual(
+        manifestFolder && 'type' in manifestFolder ? manifestFolder.type : undefined,
+        'manifestsFolder'
+      );
       const manifestItem = manifestFolder ? (await composition.provider.getChildren(manifestFolder))[0] : undefined;
       assert.strictEqual(manifestItem && 'type' in manifestItem ? manifestItem.type : undefined, 'manifestItem');
       assert.ok(manifestItem);

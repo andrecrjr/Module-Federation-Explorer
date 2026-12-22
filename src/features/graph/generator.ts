@@ -4,6 +4,7 @@ import {
   DependencyGraph,
   DependencyGraphEdge,
   DependencyGraphNode,
+  GraphAppRole,
   GraphDiagnostic,
   GraphGenerationResult
 } from './types';
@@ -11,6 +12,8 @@ import {
 interface AppNameIndex {
   exact: Map<string, string[]>;
   caseInsensitive: Map<string, string[]>;
+  /** Names compared without case or separators; used for hints, never for linking. */
+  similar: Map<string, string[]>;
 }
 
 interface SharedDependencyAggregate {
@@ -115,8 +118,9 @@ export class GraphGenerator {
           diagnostics.push({
             code: 'missing-config-name',
             severity: 'warning',
-            message: `Skipping config without name in ${rootPath}`,
-            rootPath
+            message: `Skipping config without a static name: ${config.configPath || rootPath}`,
+            rootPath,
+            ...(config.configPath ? { configPath: config.configPath } : {})
           });
           return;
         }
@@ -163,7 +167,7 @@ export class GraphGenerator {
             code: 'self-reference',
             severity: 'warning',
             message: `Skipping self-reference: app '${config.name}' references itself as remote '${remote.name}'`,
-            rootPath: appId
+            ...(config.configPath ? { configPath: config.configPath } : {})
           });
           return;
         }
@@ -176,6 +180,8 @@ export class GraphGenerator {
           remoteToHostMap.get(remoteAppId)!.push(appId);
           remoteToHostSet.get(remoteAppId)!.add(appId);
         } else {
+          this._reportSimilarAppNames(remote, appId, config, appCapabilities, appNameIndex, diagnostics);
+
           // External remote (not in workspace)
           const externalRemoteId = `external-${remote.name}`;
           const existingNode = nodeMap.get(externalRemoteId);
@@ -185,6 +191,7 @@ export class GraphGenerator {
               id: externalRemoteId,
               label: remote.name,
               type: 'remote',
+              roles: ['remote'],
               configType: remote.configType || 'external',
               url: remote.url,
               size: 1,
@@ -192,7 +199,6 @@ export class GraphGenerator {
             };
             nodeMap.set(externalRemoteId, node);
             graph.nodes.push(node);
-            graph.metadata!.totalRemotes++;
           } else {
             if (remote.url && !existingNode.url) existingNode.url = remote.url;
             if (remote.configType && existingNode.configType !== remote.configType) {
@@ -223,50 +229,26 @@ export class GraphGenerator {
     graph: DependencyGraph
   ): void {
     appCapabilities.forEach((capabilities, appId) => {
-      const { isHost, isRemote, config } = capabilities;
-      const hasRemotes = config.remotes.length > 0;
-      const hasExposes = config.exposes.length > 0;
-      const isConsumedAsRemote = remoteToHostMap.has(appId);
-
-      let nodeType: 'host' | 'remote';
-      let nodeGroup: string;
-
-      if (hasRemotes && hasExposes) {
-        nodeType = 'host';
-        nodeGroup = isConsumedAsRemote ? 'bidirectional' : 'hosts';
-      } else if (hasRemotes && !hasExposes) {
-        nodeType = 'host';
-        nodeGroup = 'hosts';
-      } else if (!hasRemotes && hasExposes) {
-        if (isConsumedAsRemote) {
-          nodeType = 'remote';
-          nodeGroup = 'remotes';
-        } else {
-          nodeType = 'host';
-          nodeGroup = 'hosts';
-        }
-      } else {
-        nodeType = 'host';
-        nodeGroup = 'hosts';
-      }
+      const { config } = capabilities;
+      const roles = appRoles(config, remoteToHostMap.has(appId));
+      const isHost = roles.includes('host');
 
       const appNode: DependencyGraphNode = {
         id: appId,
         label: config.name,
-        type: nodeType,
+        type: isHost ? 'host' : 'remote',
+        roles,
         configType: config.configType,
-        exposedModules: hasExposes ? config.exposes.map(e => e.name) : undefined,
+        exposedModules: config.exposes.length ? config.exposes.map(e => e.name) : undefined,
         sharedDependencies: config.shared.map(s => s.name),
         configPath: config.configPath,
         size: Math.max(1, config.remotes.length + config.exposes.length + config.shared.length),
-        group: nodeGroup
+        group: roles.length > 1 ? 'bidirectional' : isHost ? 'hosts' : 'remotes'
       };
 
       nodeMap.set(appId, appNode);
       graph.nodes.push(appNode);
 
-      if (isHost) graph.metadata!.totalHosts++;
-      if (isRemote) graph.metadata!.totalRemotes++;
       if (config.exposes.length > 0) {
         graph.metadata!.totalExposedModules += config.exposes.length;
       }
@@ -443,14 +425,40 @@ export class GraphGenerator {
     let totalHosts = 0;
     let totalRemotes = 0;
     for (const node of graph.nodes) {
-      if (node.type === 'host') totalHosts++;
-      if (node.type === 'remote') totalRemotes++;
+      // An application with both roles counts in both totals.
+      if (node.roles?.includes('host')) totalHosts++;
+      if (node.roles?.includes('remote')) totalRemotes++;
     }
     graph.metadata!.totalHosts = totalHosts;
     graph.metadata!.totalRemotes = totalRemotes;
   }
 
   // ─── Helpers ────────────────────────────────────────────────────────
+
+  /** Hints that an unlinked remote may be a scanned application written differently, such as an alias. */
+  private _reportSimilarAppNames(
+    remote: ModuleFederationConfig['remotes'][number],
+    appId: string,
+    config: ModuleFederationConfig,
+    appCapabilities: Map<string, AppCapability>,
+    appNameIndex: AppNameIndex,
+    diagnostics: GraphDiagnostic[]
+  ): void {
+    // Ambiguous names that differ only by case already have their own diagnostic.
+    if (remote.isExternal || appNameIndex.caseInsensitive.has(remote.name.toLowerCase())) return;
+    const candidates = (appNameIndex.similar.get(simplifyAppName(remote.name)) ?? [])
+      .filter(candidateId => candidateId !== appId)
+      .map(candidateId => appCapabilities.get(candidateId)!.config);
+    if (!candidates.length) return;
+
+    const names = candidates.map(({ name, configPath }) => `'${name}'${configPath ? ` (${configPath})` : ''}`);
+    diagnostics.push({
+      code: 'possible-name-mismatch',
+      severity: 'warning',
+      message: `Remote '${remote.name}' of '${config.name}' was not linked, but it resembles the scanned application ${names.join(', ')}. Compare the remote URL to confirm whether they are the same.`,
+      ...(config.configPath ? { configPath: config.configPath } : {})
+    });
+  }
 
   /** Create a unique app ID from root path and config */
   private _makeAppId(rootPath: string, config: ModuleFederationConfig): string {
@@ -474,6 +482,7 @@ export class GraphGenerator {
   private _buildAppNameIndex(appCapabilities: Map<string, AppCapability>): AppNameIndex {
     const exact = new Map<string, string[]>();
     const caseInsensitive = new Map<string, string[]>();
+    const similar = new Map<string, string[]>();
 
     for (const [appId, capabilities] of appCapabilities) {
       const name = capabilities.config.name;
@@ -485,9 +494,12 @@ export class GraphGenerator {
       const normalizedMatches = caseInsensitive.get(normalizedName) ?? [];
       normalizedMatches.push(appId);
       caseInsensitive.set(normalizedName, normalizedMatches);
+
+      const similarName = simplifyAppName(name);
+      if (similarName) similar.set(similarName, [...(similar.get(similarName) ?? []), appId]);
     }
 
-    return { exact, caseInsensitive };
+    return { exact, caseInsensitive, similar };
   }
 
   private _findAppIdByName(
@@ -510,6 +522,17 @@ export class GraphGenerator {
 
     return matchingIds[0];
   }
+}
+
+/** Lists the roles an application declares, so they do not depend on which other applications were scanned. */
+function appRoles(config: ModuleFederationConfig, isConsumed: boolean): GraphAppRole[] {
+  const isRemote = config.exposes.length > 0 || isConsumed;
+  const isHost = config.remotes.length > 0 || !isRemote;
+  return [...(isHost ? (['host'] as const) : []), ...(isRemote ? (['remote'] as const) : [])];
+}
+
+function simplifyAppName(name: string): string {
+  return name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 }
 
 /** DJB2-style hash, truncated to 8 chars base-36 */

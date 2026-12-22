@@ -185,6 +185,7 @@ function isConfigType(value: unknown): value is DependencyGraphNode['configType'
     value === 'modernjs' ||
     value === 'rsbuild' ||
     value === 'rspack' ||
+    value === 'other' ||
     value === 'external'
   );
 }

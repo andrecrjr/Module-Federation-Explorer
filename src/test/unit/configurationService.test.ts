@@ -28,7 +28,9 @@ suite('ConfigurationService', () => {
               ? 'vite'
               : pattern.includes('module-federation')
                 ? 'modernjs'
-                : 'rsbuild';
+                : pattern.includes('rsbuild')
+                  ? 'rsbuild'
+                  : 'other';
         discoveredTypes.push(type);
         return [`/workspace/${type}.config.ts`];
       },
@@ -37,8 +39,8 @@ suite('ConfigurationService', () => {
 
     const snapshot = await service.load(['/workspace']);
 
-    assert.deepStrictEqual(discoveredTypes.sort(), ['modernjs', 'rsbuild', 'rspack', 'vite', 'webpack']);
-    assert.strictEqual(snapshot.configs.get('/workspace')?.length, 5);
+    assert.deepStrictEqual(discoveredTypes.sort(), ['modernjs', 'other', 'rsbuild', 'rspack', 'vite', 'webpack']);
+    assert.strictEqual(snapshot.configs.get('/workspace')?.length, 6);
   });
 
   test('keeps valid configs when one config file cannot be parsed', async () => {

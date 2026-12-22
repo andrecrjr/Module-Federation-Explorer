@@ -1,8 +1,32 @@
 # Roadmap
 
-Product roadmap for making Module Federation Explorer a manifest-first, AI-ready development companion. Current architecture and ownership live in [`docs/architecture.md`](docs/architecture.md).
+Product roadmap for Module Federation Explorer: the `mfx` CLI, which gives AI agents reliable context about Module Federation workspaces, and the VS Code extension. Current architecture and ownership live in [`docs/architecture.md`](docs/architecture.md).
 
-The central product direction is to use `mf-manifest.json` as a structured runtime artifact for discovery, visualization, comparison, export, and external AI context. The extension does not embed an AI assistant or execute project configuration code.
+**Why it exists:** in a polyrepo, each repository only knows about itself, so nobody working in one can see which applications depend on it. The goal is a reliable map of the whole federation for AI agents and developers, before they change code, without running anything. It complements Nx and monorepo tools, which build and run projects; it does not replace them.
+
+**Direction (2026-12-21):** the CLI for agents is the primary product. The VS Code extension remains a supported, published product on the same core: it keeps receiving fixes, core improvements, and its own features. New analysis starts in the shared core and CLI; extension-only features come after. Neither one embeds an AI assistant or executes project configuration code.
+
+## P0 — Agent-first CLI
+
+- [x] Add `--dry-run` to check settings and folders before an agent trusts a report.
+- [x] Add `mfx consumers` to list who uses a remote or exposed module.
+- [ ] Add the remaining targeted queries: one application and shared-dependency usage.
+- [ ] Reduce report size: workspace-relative paths, no graph layout fields, and no data repeated between `configurations` and `graph`.
+- [x] Redact URL credentials and sensitive query values by default.
+- [x] Add `mfx serve`: a local, read-only graph page and JSON API.
+- [ ] Mark inferred values, such as guessed remote folders and start commands, separately from values read from source.
+- [x] Detect Nx, pnpm, and polyrepo topologies, covered by the CLI smoke test.
+- [x] Assign host and remote roles from declarations, and warn about similar names that were not linked.
+- [x] Read `import('remote/module')` in application source to report which exposed modules each host uses.
+- [ ] Read exposed modules declared as objects, such as `{ import: './src/Button' }`.
+- [ ] Resolve bundler and `tsconfig.json` path aliases when deciding whether an import is a remote.
+- [x] Follow federation options imported from another file, and report them when they cannot be read.
+- [ ] Detect federation plugins in other file names, such as `config/module-federation.js` and `webpack.prod.js`.
+- [x] Accept several workspace paths in one command, for polyrepos without a configuration file.
+- [ ] Publish and document a versioned JSON schema, diagnostic codes, and exit codes.
+- [ ] Report drift between static configuration and `mf-manifest.json` with stable codes.
+- [ ] Publish the CLI to npm so installation does not depend on a GitHub build.
+- [ ] Add an optional MCP adapter over the same queries.
 
 ## Completed foundation
 
@@ -15,7 +39,17 @@ The central product direction is to use `mf-manifest.json` as a structured runti
 - [x] Track host/remote terminal lifecycle and dispose activation resources.
 - [x] Cover parser, discovery, workflows, tree, graph, webview boundaries, manual flows, and desktop UI flows with tests.
 
-## P0 — First-class `mf-manifest.json` support
+## Completed — Focused CLI and agent skill
+
+- [x] Add the `mfx` executable as a separate Node.js composition while keeping the VS Code extension entry point and workflows.
+- [x] Reuse the static config parser, manifest parser, saved remote overrides, and graph generator in process.
+- [x] Provide `mfx scan --json`, `mfx graph --format json|mermaid`, and `mfx agent-skill` for developer and agent workflows.
+- [x] Read optional CLI settings per workspace from the user's `mfx.json`; otherwise read the live extension settings without copying or modifying them.
+- [x] Keep URL manifest fetching opt-in through `--allow-network` and keep manifests separate from the static graph.
+- [x] Ship `.agents/skills/module-federation-explorer/SKILL.md` with the CLI package.
+- [x] Keep UI, onboarding, config editing, and terminal/process management in the extension.
+
+## Completed — First-class `mf-manifest.json` support
 
 - [x] Discover local `mf-manifest.json` files inside configured roots.
 - [x] Allow users to register manifests by local path or URL.
@@ -28,7 +62,7 @@ The central product direction is to use `mf-manifest.json` as a structured runti
 
 `mf-manifest.json` is a runtime-oriented artifact containing the information needed to understand exposed modules, remotes, shared dependencies, assets, and remote entries. See the [Manifest and Snapshot documentation](https://module-federation.io/guide/basic/manifest-snapshot) and [manifest field reference](https://module-federation.io/guide/advanced/manifest-fields.html).
 
-## P1 — Manifest-powered Explorer and graph
+## P2 — Manifest-powered extension tree and graph
 
 - [x] Enrich tree nodes with manifest-derived applications, exposes, remotes, aliases, shared dependencies, assets, and types.
 - [ ] Add actions to open a manifest, open an exposed-module asset, open a type file, copy a manifest URL, and refresh a manifest.
@@ -49,7 +83,7 @@ The central product direction is to use `mf-manifest.json` as a structured runti
 
 ## P1 — Stable AI context export
 
-The extension will not contain an AI assistant or call an AI provider. It will provide deterministic, provider-neutral context that Copilot, agents, skills, plugins, MCP adapters, and custom tools can consume.
+Expose this context through the CLI first; the extension commands below are optional wrappers. Neither one will contain an AI assistant or call an AI provider. They provide deterministic, provider-neutral context that Copilot, agents, skills, plugins, MCP adapters, and custom tools can consume.
 
 - [ ] Add `Module Federation: Copy AI Context as JSON`.
 - [ ] Add `Module Federation: Export AI Context`.
@@ -91,10 +125,8 @@ The initial normalized export should contain:
 - [ ] Export comparison results using the same AI-ready JSON schema.
 - [ ] Add stable change categories for external tools and agents.
 
-## After 3.0.0 — CLI and extension ecosystem
+## P2 — CLI and extension ecosystem
 
-- [ ] Evolve MFE Explorer for CLI-based workflows and automation.
-- [ ] Add a dedicated `mcp/skills/` folder for MCP and skill integrations.
 - [ ] Keep extension-specific integrations in a separate `extensions/` folder.
 
 ## Deferred scope

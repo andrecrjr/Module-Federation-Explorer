@@ -12,11 +12,14 @@ coverage/**
 .nvmrc
 reports/**
 out/**
+dist/mfx.js
+.agents/**
 src/**
 scripts/**
 coverage-baseline.json
 .vscode-test.mjs
 .gitignore
+.npmignore
 Makefile
 .oxfmtrc.json
 webpack.config.js
@@ -39,5 +42,7 @@ dist/**/*.map
 **/*.ts
 *.log
 *.vsix
+*.tgz
 media/module-federation-logo.svg
 media/styles.css
+media/cli-*.png

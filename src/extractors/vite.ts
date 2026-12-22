@@ -1,9 +1,24 @@
 import type { AstNode } from '../parser/astUtils';
-import { asNode, findProperty, getIdentifierName, getMemberName, getProgramBody, nodeList } from '../parser/astUtils';
-import { createConfig, extractConfigFromOptions } from './shared';
+import {
+  asNode,
+  findProperty,
+  getIdentifierName,
+  getMemberName,
+  getProgramBody,
+  nodeList,
+  unwrapTypeExpression
+} from '../parser/astUtils';
+import { extractFederationConfig } from './anyConfig';
+import { createConfig, extractPluginOptions } from './shared';
 import { resolveConfigExpressionToObject } from './configObject';
 
-export function extractConfigFromVite(ast: AstNode, _workspaceRoot: string) {
+export function extractConfigFromVite(ast: AstNode, workspaceRoot: string) {
+  const config = extractFromPluginList(ast);
+  // Plugins may also be added conditionally, by a function, or through `build.rollupOptions`.
+  return config.detected || config.unresolvedLine ? config : extractFederationConfig(ast, workspaceRoot, 'vite');
+}
+
+function extractFromPluginList(ast: AstNode) {
   const config = createConfig('vite');
   const configObject = findConfigObject(ast);
   if (!configObject) return config;
@@ -16,17 +31,15 @@ export function extractConfigFromVite(ast: AstNode, _workspaceRoot: string) {
     new Set(['@module-federation/vite', '@originjs/vite-plugin-federation'])
   );
   for (const plugin of nodeList(plugins.elements)) {
-    const pluginNode = asNode(plugin);
+    const pluginNode = unwrapTypeExpression(plugin);
     const callee = asNode(pluginNode?.callee);
     const name = getIdentifierName(callee) || getMemberName(callee);
     if (
       pluginNode?.type === 'CallExpression' &&
       name &&
-      (callees.has(name) || name.toLowerCase().includes('federation')) &&
-      asNode(nodeList(pluginNode.arguments)[0])?.type === 'ObjectExpression'
+      (callees.has(name) || name.toLowerCase().includes('federation'))
     ) {
-      config.detected = true;
-      extractConfigFromOptions(nodeList(pluginNode.arguments)[0], config);
+      extractPluginOptions(nodeList(pluginNode.arguments)[0], ast, config);
       break;
     }
   }

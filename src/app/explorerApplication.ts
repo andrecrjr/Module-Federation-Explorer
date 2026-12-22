@@ -216,6 +216,14 @@ export class ExplorerApplication {
     void this.updateRootFolders();
   }
 
+  /** Tells whether a loaded application was read from this file, whatever its name is. */
+  usesConfigurationFile(filePath: string): boolean {
+    return [...this.store.getConfigs().values()].flat().some(({ configPath, optionsPath, remotes, exposes }) => {
+      const sources = [configPath, optionsPath, ...[...remotes, ...exposes].map(item => item.configSource)];
+      return sources.includes(filePath);
+    });
+  }
+
   log(message: string): void {
     this.services.logger.log(message);
   }
@@ -281,6 +289,9 @@ export class ExplorerApplication {
               this.store.replace(snapshot.configs);
               for (const loadError of snapshot.errors) {
                 this.log(`Failed to parse configuration file ${loadError.filePath}: ${String(loadError.error)}`);
+              }
+              for (const { filePath, line } of snapshot.unresolved ?? []) {
+                this.log(`Federation options could not be read from source: ${filePath}:${line}`);
               }
 
               progress.report({ message: 'Loading remote configurations...' });

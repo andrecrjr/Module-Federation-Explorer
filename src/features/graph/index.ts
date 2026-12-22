@@ -1,7 +1,8 @@
 export { DependencyGraphManager } from './dependencyGraph';
 export { GraphGenerator } from './generator';
 export { WebviewMessageHandler, isWebviewMessage } from './webview/handlers';
-export { generateWebviewContent, serializeForScript } from './webview/template';
+export { generateWebviewContent } from './webview/template';
+export { serializeForScript } from './webview/graphPage';
 export type {
   AppCapability,
   D3GraphData,
@@ -9,6 +10,7 @@ export type {
   DependencyGraph,
   DependencyGraphEdge,
   DependencyGraphNode,
+  GraphAppRole,
   GraphDiagnostic,
   GraphGenerationResult
 } from './types';

@@ -56,11 +56,14 @@ suite('Tree model', () => {
   test('builds manifest sections and preserves manifest-derived values', () => {
     const sections = getManifestChildren(manifest());
 
-    assert.deepStrictEqual(sections.map(section => section.kind), ['exposes', 'remotes', 'shared', 'assets', 'types']);
     assert.deepStrictEqual(
-      sections.find(section => section.kind === 'remotes')?.items[0],
-      { type: 'manifestValue', value: manifest().remotes[0] }
+      sections.map(section => section.kind),
+      ['exposes', 'remotes', 'shared', 'assets', 'types']
     );
+    assert.deepStrictEqual(sections.find(section => section.kind === 'remotes')?.items[0], {
+      type: 'manifestValue',
+      value: manifest().remotes[0]
+    });
     assert.strictEqual(sections.find(section => section.kind === 'assets')?.items.length, 2);
     assert.strictEqual(sections.find(section => section.kind === 'types')?.items.length, 3);
   });

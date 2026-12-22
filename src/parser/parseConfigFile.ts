@@ -2,6 +2,7 @@ import * as path from 'path';
 import * as fs from 'fs/promises';
 import { parse } from '@typescript-eslint/parser';
 import type { AstNode } from './astUtils';
+import { linkLocalModules } from './moduleLinks';
 
 export interface ParseDiagnostic {
   filePath: string;
@@ -47,20 +48,28 @@ function diagnosticFromError(filePath: string, error: unknown): ParseDiagnostic 
   return { filePath, message, severity: 'error', line, column };
 }
 
+function parseSource(content: string, filePath: string): AstNode {
+  return parse(content, {
+    sourceType: 'module',
+    ecmaVersion: 'latest',
+    // `<Type>value` is only valid without JSX, so TypeScript files keep it off.
+    ecmaFeatures: { jsx: !/\.[cm]?ts$/.test(filePath) },
+    filePath,
+    loc: true,
+    range: true
+  }) as unknown as AstNode;
+}
+
 export async function parseConfigText<T>(content: string, filePath: string, extractor: ConfigExtractor<T>): Promise<T> {
   let ast: AstNode;
   try {
-    ast = parse(content, {
-      sourceType: 'module',
-      ecmaVersion: 'latest',
-      loc: true,
-      range: true
-    }) as unknown as AstNode;
+    ast = parseSource(content, filePath);
   } catch (error) {
     throw new ConfigParseError([diagnosticFromError(filePath, error)], error);
   }
 
   try {
+    await linkLocalModules(ast, filePath, parseSource);
     return await extractor(ast, path.dirname(filePath));
   } catch (error) {
     if (error instanceof ConfigParseError) throw error;

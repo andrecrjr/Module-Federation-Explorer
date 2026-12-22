@@ -1,9 +1,10 @@
 import type { AstNode } from '../parser/astUtils';
 import { asNode, findProperty, getIdentifierName, getMemberName, getProgramBody, nodeList } from '../parser/astUtils';
-import { createConfig, extractConfigFromOptions } from './shared';
+import { createConfig, extractPluginOptions } from './shared';
+import { extractConfigFromWebpack } from './webpack';
 import { resolveConfigExpressionToObject } from './configObject';
 
-export function extractConfigFromRSBuild(ast: AstNode, _workspaceRoot: string) {
+export function extractConfigFromRSBuild(ast: AstNode, workspaceRoot: string) {
   const config = createConfig('rsbuild');
   const configObject = findConfigObject(ast);
   if (!configObject) return config;
@@ -13,9 +14,8 @@ export function extractConfigFromRSBuild(ast: AstNode, _workspaceRoot: string) {
     moduleFederation?.type === 'ObjectExpression'
       ? asNode(findProperty(moduleFederation, 'options')?.value)
       : undefined;
-  if (options?.type === 'ObjectExpression') {
-    config.detected = true;
-    extractConfigFromOptions(options, config);
+  if (options) {
+    extractPluginOptions(options, ast, config);
     return config;
   }
 
@@ -36,15 +36,14 @@ export function extractConfigFromRSBuild(ast: AstNode, _workspaceRoot: string) {
       name &&
       (name === 'pluginModuleFederation' ||
         name.toLowerCase().includes('modulefederation') ||
-        name.toLowerCase() === 'mf') &&
-      asNode(nodeList(plugin.arguments)[0])?.type === 'ObjectExpression'
+        name.toLowerCase() === 'mf')
     ) {
-      config.detected = true;
-      extractConfigFromOptions(nodeList(plugin.arguments)[0], config);
+      extractPluginOptions(nodeList(plugin.arguments)[0], ast, config);
       break;
     }
   }
-  return config;
+  // Rsbuild also accepts the Rspack plugin through `tools.rspack`.
+  return config.detected || config.unresolvedLine ? config : extractConfigFromWebpack(ast, workspaceRoot, 'rsbuild');
 }
 
 function findConfigObject(ast: AstNode): AstNode | undefined {

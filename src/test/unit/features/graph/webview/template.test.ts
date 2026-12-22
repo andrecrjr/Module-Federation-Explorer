@@ -1,12 +1,12 @@
 import * as assert from 'node:assert/strict';
 import * as vscode from 'vscode';
+import { generateWebviewContent } from '../../../../../features/graph/webview/template';
 import {
-  generateWebviewContent,
   LARGE_GRAPH_EDGE_THRESHOLD,
   LARGE_GRAPH_NODE_THRESHOLD,
   serializeForScript,
   shouldUseAdaptivePhysics
-} from '../../../../../features/graph/webview/template';
+} from '../../../../../features/graph/webview/graphPage';
 import type { DependencyGraph } from '../../../../../features/graph/types';
 
 const graph: DependencyGraph = {
@@ -49,6 +49,18 @@ suite('Graph webview template', () => {
     assert.match(html, /data-testid', 'graph-node'/);
     assert.match(html, /data-node-id', d => d\.id/);
     assert.match(html, /aria-label', d =>/);
+  });
+
+  test('escapes workspace values in tooltips', () => {
+    const webview = {
+      cspSource: 'vscode-resource://test',
+      asWebviewUri: () => vscode.Uri.parse('vscode-resource://test/d3.min.js')
+    } as unknown as vscode.Webview;
+    const html = generateWebviewContent(webview, '/extension', graph);
+
+    assert.match(html, /<h4>\$\{escapeHtml\(d\.label\)\}<\/h4>/);
+    assert.match(html, /vscode-resource:\/\/test\/d3\.min\.js/);
+    assert.match(html, /https:\/\/unpkg\.com\/d3@7/);
   });
 
   test('does not leave nodes fixed after dragging', () => {

@@ -164,9 +164,64 @@ suite('GraphGenerator', () => {
       {
         code: 'missing-config-name',
         severity: 'warning',
-        message: 'Skipping config without name in /workspace/invalid',
-        rootPath: '/workspace/invalid'
+        message: 'Skipping config without a static name: /workspace//webpack.config.ts',
+        rootPath: '/workspace/invalid',
+        configPath: '/workspace//webpack.config.ts'
       }
     ]);
+  });
+
+  test('assigns roles from declarations, even when consumers were not scanned', () => {
+    const rolesOf = (...configs: ModuleFederationConfig[]) => {
+      const { graph } = new GraphGenerator().generate(new Map([['/workspace', configs]]));
+      const apps = graph.nodes.filter(node => node.configPath);
+      return {
+        apps: Object.fromEntries(apps.map(node => [node.label, [node.type, node.group, ...(node.roles ?? [])]])),
+        hosts: graph.metadata.totalHosts,
+        remotes: graph.metadata.totalRemotes
+      };
+    };
+
+    assert.deepStrictEqual(rolesOf(config('cart', [], ['./Cart'])), {
+      apps: { cart: ['remote', 'remotes', 'remote'] },
+      hosts: 0,
+      remotes: 1
+    });
+    assert.deepStrictEqual(rolesOf(config('shop', [remote('cart')], ['./Shop'])), {
+      apps: { shop: ['host', 'bidirectional', 'host', 'remote'] },
+      hosts: 1,
+      remotes: 2
+    });
+    assert.deepStrictEqual(
+      rolesOf(config('shell', [remote('dynamic')]), config('dynamic'), config('standalone')).apps,
+      {
+        shell: ['host', 'hosts', 'host'],
+        dynamic: ['remote', 'remotes', 'remote'],
+        standalone: ['host', 'hosts', 'host']
+      }
+    );
+  });
+
+  test('hints at similarly named applications without linking them', () => {
+    const result = new GraphGenerator().generate(
+      new Map([['/workspace', [config('host_app', [remote('remoteApp')]), config('remote_app', [], ['./Button'])]]])
+    );
+
+    assert.ok(result.graph.nodes.some(node => node.id === 'external-remoteApp'));
+    assert.strictEqual(result.diagnostics.length, 1);
+    assert.strictEqual(result.diagnostics[0].code, 'possible-name-mismatch');
+    assert.strictEqual(result.diagnostics[0].configPath, '/workspace/host_app/webpack.config.ts');
+    assert.match(result.diagnostics[0].message, /'remoteApp' of 'host_app'.*'remote_app'/);
+  });
+
+  test('does not hint for unrelated names, declared external remotes, or the application itself', () => {
+    const external = { ...remote('remoteApp'), isExternal: true };
+    const result = new GraphGenerator().generate(
+      new Map([
+        ['/workspace', [config('host_app', [remote('remote'), remote('hostApp'), external]), config('remote_app')]]
+      ])
+    );
+
+    assert.deepStrictEqual(result.diagnostics, []);
   });
 });

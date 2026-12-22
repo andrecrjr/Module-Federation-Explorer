@@ -233,10 +233,7 @@ suite('TreeItemFactory', () => {
     const item = createTreeItem({ type: 'manifestItem', manifest: record }, () => false);
     assert.strictEqual(item.collapsibleState, vscode.TreeItemCollapsibleState.Expanded);
 
-    const remote = createTreeItem(
-      { type: 'manifestValue', value: record.remotes[0]! },
-      () => false
-    );
+    const remote = createTreeItem({ type: 'manifestValue', value: record.remotes[0]! }, () => false);
     assert.match((remote.tooltip as vscode.MarkdownString).value, /authentication/);
   });
 

@@ -1,6 +1,8 @@
 import type { ModuleFederationConfig, SharedDependency } from '../../federation/types';
 
 export type GraphNodeType = 'host' | 'remote' | 'shared-dependency' | 'exposed-module';
+/** `host` consumes remotes; `remote` exposes modules or is consumed by another application. */
+export type GraphAppRole = 'host' | 'remote';
 export type GraphEdgeType = 'consumes' | 'exposes' | 'shares' | 'depends-on';
 
 /** Graph model owned by the graph feature rather than the federation domain model. */
@@ -8,7 +10,9 @@ export interface DependencyGraphNode {
   id: string;
   label: string;
   type: GraphNodeType;
-  configType: 'webpack' | 'vite' | 'modernjs' | 'rsbuild' | 'rspack' | 'external';
+  /** Set for applications. One that both consumes and exposes has two roles and the type `host`. */
+  roles?: GraphAppRole[];
+  configType: 'webpack' | 'vite' | 'modernjs' | 'rsbuild' | 'rspack' | 'other' | 'external';
   version?: string;
   url?: string;
   status?: 'running' | 'stopped' | 'unknown';
@@ -70,10 +74,11 @@ export interface GraphGenerationResult {
 }
 
 export interface GraphDiagnostic {
-  code: 'missing-config-name' | 'self-reference' | 'ambiguous-app-name';
+  code: 'missing-config-name' | 'self-reference' | 'ambiguous-app-name' | 'possible-name-mismatch';
   severity: 'warning' | 'error';
   message: string;
   rootPath?: string;
+  configPath?: string;
 }
 
 /**

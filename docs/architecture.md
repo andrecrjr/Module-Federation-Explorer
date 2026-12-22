@@ -4,12 +4,14 @@ This document describes architecture present in source today. Use it with [`AGEN
 
 ## Design shape
 
-Extension uses feature-first structure with one composition boundary:
+The `mfx` CLI for AI agents is the primary product; the VS Code extension remains a supported product. They have separate compositions and share the parser, discovery rules, manifest pipeline, remote hydration, and graph generator:
 
 ```mermaid
 flowchart TD
     VSCode[VS Code extension host] --> Entry[src/index.ts]
     Entry --> Composition[src/app/compositionRoot.ts]
+    Node[Node.js CLI] --> CliEntry[src/cli.ts]
+    CliEntry --> Cli[src/cli/run.ts]
     Composition --> App[ExplorerApplication]
     Composition --> Provider[UnifiedModuleFederationProvider]
     Composition --> Commands[Feature command registration]
@@ -25,6 +27,11 @@ flowchart TD
 
     Config --> Discovery[FederationDiscoveryService]
     Discovery --> Parser[AST parser and extractors]
+    Cli --> Config
+    Cli --> Manifest[ManifestDiscoveryService]
+    Cli --> RemoteState
+    Cli --> Generator
+    Cli --> NodeScanner[NodeWorkspaceFileDiscovery]
     Roots --> RootConfig[RootConfigManager]
     RootConfig --> JSON[JsonRootConfigRepository]
     Roots --> Terminals[TerminalManager]
@@ -46,6 +53,8 @@ flowchart TD
 ```text
 src/
 ├── index.ts                         extension entry point
+├── cli.ts                            `mfx` executable entry point
+├── cli/                              argument parsing, inspection composition, and output
 ├── app/
 │   ├── compositionRoot.ts           composition, activation, adapter wiring
 │   ├── explorerApplication.ts       application coordinator and façade
@@ -67,7 +76,7 @@ src/
 │   └── feedback/                    rating and external feedback workflow
 ├── infrastructure/
 │   ├── node/                        filesystem, paths, package manager, JSON repo
-│   └── vscode/                      dialogs, output channel, terminals
+│   └── vscode/                      dialogs, discovery adapter, output channel, terminals
 ├── federation/
 │   └── types.ts                     federation domain models
 ├── features/explorer/types.ts       explorer presentation models
@@ -99,6 +108,9 @@ Rules:
 - `UnifiedModuleFederationProvider` is a VS Code tree/drag-and-drop adapter. It subscribes to `ExplorerStore`; it does not load files, persist settings, start terminals, or build graphs.
 - `DependencyGraphManager` is the graph UI coordinator. Graph derivation belongs in the pure `GraphGenerator`.
 - `compositionRoot.ts` creates concrete adapters and owns activation-time registration.
+- `cli.ts` composes the same read-only core with Node adapters; it does not import VS Code or invoke the extension process.
+- `ConfigurationService` receives a file-discovery adapter. VS Code uses `vscode.workspace.findFiles`; the CLI recursively scans with `NodeWorkspaceFileDiscovery` and skips `node_modules`.
+- The CLI's `MfxConfigStore` reads workspace entries from the user's `mfx.json` and falls back to the current extension settings on every run. It never writes; the extension continues reading and writing its `.vscode` file.
 - Every disposable resource created during activation is registered with `ExtensionContext.subscriptions` or owned by a registered disposable.
 
 The architecture-boundary test guards removal of deprecated top-level compatibility modules. Import direction is also documented here and should remain enforced by review until a dedicated dependency check exists.
@@ -164,7 +176,7 @@ Create, change, and delete events use one 500 ms debounce before calling `reload
 
 ## Federation discovery and parsing
 
-`src/federation/configFileRegistry.ts` is the single registry for supported file patterns and extractors:
+`src/federation/configFileRegistry.ts` is the single registry for supported file patterns and extractors. A second search then reads every other source file that mentions federation with `src/extractors/anyConfig.ts`; tests, build output, and hidden folders are skipped. Results with the same application name in one project are merged by `mergeConfigurations.ts`, and remotes registered at runtime join the application that owns the file.
 
 | Type | Files | Extractor recognition |
 | --- | --- | --- |
@@ -178,7 +190,7 @@ Discovery flow:
 
 ```text
 configured root paths
-  → vscode.workspace.findFiles for every registry definition
+  → host-specific file discovery for every registry definition
   → exclude node_modules
   → de-duplicate overlapping file matches
   → parseConfigFile(file, extractor)
@@ -189,6 +201,8 @@ configured root paths
 
 `ConfigurationService` enriches each discovered remote using `detectPackageManagerAndStartCommand()`, adds `configPath` to the config, and records `configSource` on remotes and exposed modules. Vite and Rsbuild default to `dev`; Webpack, Rspack, and Modern.js default to `start`. Users can override commands later.
 
+`mfx scan` builds a provider-neutral JSON report from this shared pipeline. It keeps manifests separate from the graph and only fetches configured URL manifests when `--allow-network` is explicit. `mfx graph` prints the static graph as JSON or Mermaid. `moduleUsageScanner.ts` parses application source for remote modules, using the pure rules in `src/federation/remoteModuleUsage.ts`; `mfx consumers` queries that result. `--dry-run` runs the same pipeline without source or network access and reports settings, applications, and problems. `mfx serve` exposes the same report over a loopback-only, read-only HTTP server and renders `graphPage.ts`, the page the extension webview also uses. It scans per request and keeps no state. The CLI does not initialize `ExplorerApplication`, UI services, or terminal workflows.
+
 `ManifestDiscoveryService` is a separate pipeline for runtime `mf-manifest.json` artifacts. It combines explicit local/URL sources with automatic local discovery below configured roots, excludes `node_modules`, normalizes paths and canonical URLs, de-duplicates sources, and associates exact manifest names or IDs with matching static configuration names. A manifest without a static match remains a valid manifest-only record. `manifestParser.ts` accepts JSON data only, keeps known metadata/remotes/exposes/shared/assets/type/remote-entry fields, and reports stable diagnostic codes and JSON field paths for malformed or partial records.
 
 `UnifiedModuleFederationProvider` renders manifests in a separate top-level group so runtime data does not overwrite static AST configurations. Each manifest item displays its sanitized source, optional environment, ID, diagnostic count, and last-loaded timestamp.
@@ -198,6 +212,8 @@ configured root paths
 `parseConfigFile.ts` uses `@typescript-eslint/parser` with module syntax, latest ECMAScript syntax, source locations, and ranges. It does not execute project configuration files. Supporting helpers:
 
 - `astUtils.ts`: typed node checks, property lookup, identifier/member names, and safe AST walking;
+- `moduleLinks.ts`: relative files imported by a configuration, parsed as source and never executed;
+- `staticValues.ts`: variables, spreads, members, local functions, joined strings, and imported values used in federation options;
 - `expressionResolver.ts`: literal, identifier, member, template, call, conditional, and other dynamic string representations;
 - `extractors/configObject.ts`: resolves common identifier, wrapper-function, conditional, logical, and sequence-expression config shapes;
 - `extractors/shared.ts`: common extraction of name, remotes, exposes, and shared dependencies.

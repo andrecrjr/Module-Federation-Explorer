@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import { ExplorerApplication } from './explorerApplication';
-import { detectModuleFederationProjects, showOnboardingPage } from '../features/onboarding';
+import { showOnboardingPage } from '../features/onboarding';
+import type { DetectedProject } from '../features/onboarding';
 
 const DEFAULT_ONBOARDING_DELAY_MS = 1500;
 const DEFAULT_TERMINAL_CLEANUP_INTERVAL_MS = 10000;
@@ -8,10 +9,11 @@ const DEFAULT_TERMINAL_CLEANUP_INTERVAL_MS = 10000;
 export function scheduleOnboarding(
   context: vscode.ExtensionContext,
   application: ExplorerApplication,
+  discoverProjects: () => Promise<DetectedProject[]>,
   delayMs = DEFAULT_ONBOARDING_DELAY_MS
 ): void {
   const timer = setTimeout(() => {
-    void runOnboarding(context, application);
+    void runOnboarding(context, application, discoverProjects);
   }, delayMs);
 
   context.subscriptions.push(new vscode.Disposable(() => clearTimeout(timer)));
@@ -32,12 +34,16 @@ export function registerTerminalLifecycle(
   context.subscriptions.push(terminalDisposalListener, new vscode.Disposable(() => clearInterval(cleanupTimer)));
 }
 
-async function runOnboarding(context: vscode.ExtensionContext, application: ExplorerApplication): Promise<void> {
+async function runOnboarding(
+  context: vscode.ExtensionContext,
+  application: ExplorerApplication,
+  discoverProjects: () => Promise<DetectedProject[]>
+): Promise<void> {
   try {
     if (await application.hasConfiguredRoots()) return;
 
     application.log('Running auto-detection for Module Federation projects');
-    const detectedProjects = await detectModuleFederationProjects();
+    const detectedProjects = await discoverProjects();
     if (detectedProjects.length > 0) {
       application.log(`Detected ${detectedProjects.length} MF projects. Showing onboarding UI.`);
       showOnboardingPage(context, application, detectedProjects);

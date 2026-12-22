@@ -1,17 +1,21 @@
 import * as assert from 'assert';
 import * as path from 'path';
-import { CONFIG_FILE_DEFINITIONS, FederationDiscoveryService } from '../../../federation/configFileRegistry';
+import {
+  CONFIG_FILE_DEFINITIONS,
+  FEDERATION_WATCH_PATTERN,
+  FederationDiscoveryService
+} from '../../../federation/configFileRegistry';
 import { ConfigParseError, parseConfigFile, parseConfigText } from '../../../parser/parseConfigFile';
 import { extractConfigFromWebpack } from '../../../extractors/webpack';
 import { extractConfigFromVite } from '../../../extractors/vite';
-import { extractConfigFromModernJS } from '../../../extractors/modernjs';
+import { extractConfigFromModernJS, extractConfigFromModuleFederationFile } from '../../../extractors/modernjs';
 import { extractConfigFromRSBuild } from '../../../extractors/rsbuild';
 
 suite('Federation discovery pipeline', () => {
   test('uses one registry for every supported bundler', () => {
     assert.deepStrictEqual(
       CONFIG_FILE_DEFINITIONS.map(definition => definition.type),
-      ['webpack', 'vite', 'modernjs', 'rsbuild', 'rspack']
+      ['webpack', 'vite', 'modernjs', 'rsbuild', 'rspack', 'other']
     );
   });
 
@@ -270,5 +274,61 @@ suite('Federation discovery pipeline', () => {
         }
       ]
     );
+  });
+
+  test('reads monorepo config shapes that real scaffolds generate', async () => {
+    const definition = (fileName: string) =>
+      CONFIG_FILE_DEFINITIONS.find(item => item.pattern.split(/[{},]/).includes(fileName))!;
+    const parse = (fileName: string, content: string) =>
+      parseConfigText(content, `/workspace/${fileName}`, definition(fileName).extractor);
+
+    const nx = await parse(
+      'module-federation.config.ts',
+      `const config: ModuleFederationConfig = { name: 'shell', remotes: ['shop', ['cart', 'https://cart.test'], other] };
+       export default config;`
+    );
+    assert.strictEqual(nx.detected, true);
+    assert.deepStrictEqual(
+      nx.remotes.map(remote => [remote.name, remote.url]),
+      [
+        ['shop', '[WORKSPACE: shop]'],
+        ['cart', 'https://cart.test']
+      ]
+    );
+
+    const commonJs = await parse('module-federation.config.cjs', `module.exports = { name: 'about', exposes: {} };`);
+    assert.strictEqual(commonJs.name, 'about');
+
+    const rsbuild = await parse(
+      'rsbuild.config.mts',
+      `export default defineConfig({ tools: { rspack: (_, { appendPlugins }) => {
+        appendPlugins([new ModuleFederationPlugin({ name: 'host' })]);
+      } } });`
+    );
+    assert.deepStrictEqual([rsbuild.name, rsbuild.configType], ['host', 'rsbuild']);
+
+    const vite = await parse(
+      'vite.config.mts',
+      `export default defineConfig({ plugins: [federation({ name: 'vite-app' }) as unknown as PluginOption] });`
+    );
+    assert.strictEqual(vite.name, 'vite-app');
+  });
+
+  test('ignores plain exports that are not federation configuration', async () => {
+    for (const content of [`export default { name: 'unrelated' };`, 'export default createConfig({ remotes: {} });']) {
+      const config = await parseConfigText(
+        content,
+        '/workspace/module-federation.config.ts',
+        extractConfigFromModuleFederationFile
+      );
+      assert.strictEqual(config.detected, false);
+    }
+  });
+
+  test('watches every supported file name with one brace group', () => {
+    assert.strictEqual(FEDERATION_WATCH_PATTERN.split('{').length, 2);
+    for (const name of ['module-federation.config.ts', 'modern.config.js', 'vite.config.mts', 'mf-manifest.json']) {
+      assert.ok(FEDERATION_WATCH_PATTERN.split(/[{},]/).includes(name), name);
+    }
   });
 });

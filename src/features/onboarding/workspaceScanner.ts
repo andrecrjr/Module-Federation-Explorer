@@ -1,14 +1,13 @@
 import * as path from 'path';
-import * as vscode from 'vscode';
-import { createVscodeDiscoveryDependencies, FederationDiscoveryService } from '../../federation/configFileRegistry';
+import { FederationDiscoveryService, type FederationDiscoveryDependencies } from '../../federation/configFileRegistry';
 import type { DetectedProject } from './types';
 
-/** Onboarding adapter over same federation discovery pipeline used by explorer loading. */
-export async function detectModuleFederationProjects(): Promise<DetectedProject[]> {
-  const workspaceFolders = vscode.workspace.workspaceFolders ?? [];
-  const result = await new FederationDiscoveryService(createVscodeDiscoveryDependencies()).discover(
-    workspaceFolders.map(folder => folder.uri.fsPath)
-  );
+/** Onboarding projection over the shared discovery pipeline. */
+export async function detectModuleFederationProjects(
+  rootPaths: readonly string[],
+  dependencies: FederationDiscoveryDependencies
+): Promise<DetectedProject[]> {
+  const result = await new FederationDiscoveryService(dependencies).discover(rootPaths);
 
   return result.configurations.map(({ filePath, type, config }) => ({
     path: path.dirname(filePath),

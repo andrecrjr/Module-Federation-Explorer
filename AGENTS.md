@@ -13,7 +13,7 @@ Repository shell instructions live in `/home/andrecrjr/.codex/RTK.md` in this en
 
 ## Project role
 
-Module Federation Explorer is a VS Code extension for local development. It statically reads supported federation configuration files, builds a normalized in-memory snapshot, renders that snapshot in a tree and graph, and starts host/remote commands in integrated terminals.
+Purpose: show the whole federation, mainly across separate repositories, so AI agents and developers know who depends on what before changing code. Building, running, or orchestrating projects is the job of Nx and similar tools. The primary product is `mfx`, a Node.js CLI that gives AI agents context about Module Federation workspaces. The VS Code extension remains supported and published over the same core; do not break or remove its workflows. Put new analysis in the shared core and expose it through the CLI first. Both statically inspect supported federation configuration files and share the manifest parser, saved remote hydration, and graph generator. The extension owns the tree, webview, onboarding, and integrated-terminal workflows; `mfx` owns read-only scans and AI-friendly reports.
 
 Core constraints:
 
@@ -36,6 +36,17 @@ src/index.ts
        ├─ file watchers and lifecycle   reload + terminal cleanup + onboarding
        └─ Node and VS Code adapters     ports, persistence, dialogs, terminals
 
+src/cli.ts
+  └─ src/cli/run.ts                    mfx argument handling and composition
+       ├─ server.ts                    `mfx serve`: loopback-only, read-only HTTP server
+       ├─ dryRun.ts                    `--dry-run`: checks settings and folders first
+       ├─ moduleUsageScanner.ts        parses application source for remote modules
+       ├─ consumers.ts                 `mfx consumers`: who uses a remote or module
+       ├─ redact.ts                    hides URL credentials in every CLI output
+       ├─ NodeWorkspaceFileDiscovery   recursive local scan, skipping node_modules
+       ├─ MfxConfigStore               read-only user config, then live .vscode settings
+       └─ shared parser / manifest / remote hydration / GraphGenerator
+
 ExplorerApplication
   ├─ ConfigurationService
   │    └─ FederationDiscoveryService → parser → bundler extractor
@@ -54,14 +65,15 @@ ExplorerApplication
 | Activation/composition | `src/index.ts`, `src/app/compositionRoot.ts` | Build concrete services, register VS Code resources, start initialization |
 | Application coordination | `src/app/explorerApplication.ts` | Coordinate loading, hydration, refresh, root/remote/graph actions |
 | Ports | `src/app/ports.ts` | Define UI, filesystem, path, terminal, storage, and host boundaries |
-| Discovery | `src/federation/configFileRegistry.ts`, `src/configurationService.ts` | Find supported files, de-duplicate matches, parse, enrich, group by root |
+| Discovery | `src/federation/configFileRegistry.ts`, `src/configurationService.ts` | Pure supported-file registry and injected discovery pipeline |
 | Parsing | `src/parser/`, `src/extractors/` | Parse AST and extract normalized federation values |
 | Root settings | `src/features/roots/` plus `src/infrastructure/node/rootConfigRepository.ts` | Validate/migrate JSON, persist roots and host settings, run host workflow |
 | Remote settings | `src/features/remotes/` | Hydrate saved remote overrides and manage remote/external-remote actions |
 | Explorer UI | `src/features/explorer/` | Own store, tree model, tree items, provider, and explorer commands |
 | Dependency graph | `src/features/graph/` | Generate graph, render D3 webview, validate webview messages |
-| Node adapters | `src/infrastructure/node/` | Filesystem path resolution, package-manager detection, JSON repository |
-| VS Code adapters | `src/infrastructure/vscode/` | Dialogs, output channel, terminal implementation |
+| CLI | `src/cli/`, `src/cli.ts` | Parse `mfx` commands, compose shared read-only inspection, render JSON/text/Mermaid |
+| Node adapters | `src/infrastructure/node/` | CLI scanner and config store, filesystem paths, package-manager detection, JSON repositories |
+| VS Code adapters | `src/infrastructure/vscode/` | Workspace discovery, dialogs, output channel, terminal implementation |
 | Supporting UI | `src/features/onboarding/`, `src/app/welcome.ts`, `src/features/feedback/` | Onboarding, welcome panel, feedback/rating state |
 
 ## Runtime rules
@@ -98,27 +110,38 @@ Keep these states distinct:
 
 `RemoteConfigurationService.hydrateRemoteConfigurations()` clones discovered configs before applying saved settings. Preserve this boundary when adding persisted fields.
 
+The CLI composes these services directly in `src/cli/workspaceInspector.ts`. Keep it independent of `ExplorerApplication` and every module that imports `vscode`; its bundle must run under Node without a VS Code host. `MfxConfigStore` is read-only: a workspace entry in the user's `mfx.json` wins, otherwise it reads the current `.vscode/mf-explorer*.json` on every run. Do not cache or copy those settings. The extension continues using its own `.vscode/mf-explorer.json` workflow.
+
 ### Configuration parsing
 
 The registry is the single list of supported file patterns and config types:
 
-- Webpack: `webpack.config.{js,ts}`.
-- Rspack: `rspack.config.{js,ts}`, using the Webpack extractor with `configType: 'rspack'`.
-- Vite: `vite.config.{js,ts}`.
-- Rsbuild: `rsbuild.config.{js,ts}`.
-- Modern.js: `module-federation.config.{js,ts}` and `modern.config.{js,ts}`.
+- Webpack: `webpack.config.*`.
+- Rspack: `rspack.config.*`, using the Webpack extractor with `configType: 'rspack'`.
+- Vite: `vite.config.*`.
+- Rsbuild: `rsbuild.config.*`, falling back to the Webpack extractor for `tools.rspack` plugins.
+- Native Federation: `federation.config.*`.
+- Modern.js, Nx, and CRACO: `module-federation.config.*`, `modulefederation.config.*`, and `modern.config.*`. A plain exported object (Nx) takes its bundler from the config file in the same folder.
 
-`parseConfigFile.ts` uses `@typescript-eslint/parser`. `astUtils.ts`, `expressionResolver.ts`, and `extractors/configObject.ts` resolve supported AST shapes without running config files. Dynamic strings remain placeholders. Extractors return `detected: false` when a candidate file does not contain a recognized federation shape.
+After those files, `FederationDiscoveryService` searches every other source file that mentions federation (`federationSourceFilter.ts`) and reads it with `extractors/anyConfig.ts`, the one place that lists plugin classes, helper packages, wrappers, chains, and runtime calls. Add new forms there. Files with the same application name in one project (nearest `package.json` or `project.json`) are merged; runtime remotes join the application that owns the file. `configType: 'other'` means that no supported bundler type applies.
+
+`CONFIG_FILE_EXTENSIONS` lists the accepted extensions. `FEDERATION_WATCH_PATTERN` is derived from the registry; activation events in `package.json` must be updated by hand.
+
+`parseConfigFile.ts` uses `@typescript-eslint/parser`. `astUtils.ts`, `expressionResolver.ts`, and `extractors/configObject.ts` resolve supported AST shapes without running config files. `moduleLinks.ts` parses the relative files that a config imports, and `staticValues.ts` writes variables, spreads, local function results, and imported values into the options object. Reassigned, repeated, and parameter names stay unresolved; never guess them. Options, `remotes`, or `exposes` that cannot be read become `CONFIG_OPTIONS_UNRESOLVED`; `partial` means that the application itself is known. When a bundler config imports a discovered `module-federation.config.*`, discovery keeps one of them. Dynamic strings remain placeholders. Extractors return `detected: false` when a candidate file does not contain a recognized federation shape.
 
 Parse failures become `ConfigParseError` diagnostics. Discovery collects errors per file so one invalid file does not discard successful configurations from other roots.
+
+Discovery is adapter-driven. `src/infrastructure/vscode/federationDiscovery.ts` uses `vscode.workspace.findFiles`; `NodeWorkspaceFileDiscovery` recursively scans local folders for the CLI and skips dependency and Git metadata directories. Both use `CONFIG_FILE_DEFINITIONS` and the same parser.
+
+`mfx scan --json` returns schema version 1 with roots, static configurations, separate manifests, the static graph, and diagnostics. URL manifests are skipped unless `--allow-network` is passed. `mfx graph` supports JSON and Mermaid. `moduleUsages` counts an import only when it matches a remote declared by that application, and marks incomplete evidence as `unconfirmed`; never present a guess as confirmed. `--dry-run` must stay free of network access, the search for remote imports, and servers, and must work with every scanning command. `mfx serve` binds to 127.0.0.1, validates the Host header, sends no CORS headers, and accepts only GET and HEAD; preserve these limits. No CLI command starts applications or executes workspace configuration code.
 
 ### Tree and graph behavior
 
 `ExplorerStore` publishes changes. `UnifiedModuleFederationProvider` subscribes and only translates state into VS Code tree items or drag/drop operations. Tree data is built by `treeModel.ts`; visual labels, commands, tooltips, and context values are built by `treeItemFactory.ts`.
 
-`GraphGenerator` is pure. Its six passes analyze app capabilities, map remote consumption, create app nodes, add consumption edges, add exposed-module nodes, and add shared-dependency nodes. It uses exact/case-insensitive remote-name matching; ambiguous names and self-references become diagnostics. Shared nodes are emitted only when a dependency appears in more than one app.
+`GraphGenerator` is pure. Its six passes analyze app capabilities, map remote consumption, create app nodes, add consumption edges, add exposed-module nodes, and add shared-dependency nodes. It uses exact/case-insensitive remote-name matching; ambiguous names, self-references, and unlinked remotes that resemble a scanned app become diagnostics. Similar names are never linked. Node `roles` come from what each app declares; an app with both roles has type `host` and group `bidirectional`. Shared nodes are emitted only when a dependency appears in more than one app.
 
-`DependencyGraphManager` owns the VS Code webview panel. `webview/handlers.ts` validates incoming messages before opening configs or showing details. `webview/template.ts` serializes graph data and renders D3 using bundled `media/d3.min.js` with CDN fallbacks.
+`DependencyGraphManager` owns the VS Code webview panel. `webview/handlers.ts` validates incoming messages before opening configs or showing details. `webview/graphPage.ts` is the host-independent page shared with `mfx serve`; escape workspace data before inserting it as HTML. `webview/template.ts` adapts it to VS Code with bundled `media/d3.min.js` and CDN fallbacks.
 
 ## Safe change recipes
 
@@ -126,7 +149,7 @@ Parse failures become `ConfigParseError` diagnostics. Discovery collects errors 
 
 1. Update the extractor in `src/extractors/`.
 2. Update `CONFIG_FILE_DEFINITIONS` in `src/federation/configFileRegistry.ts` if file patterns or config type change.
-3. Update activation events in `package.json` and `CONFIG_WATCH_PATTERN` in `src/app/registerWatchers.ts` for new filenames.
+3. Update activation events in `package.json` for new filenames. The watch pattern follows the registry.
 4. Add a focused fixture/test in `src/test/unit/federation/federationPipeline.test.ts` or a nearby parser test.
 5. Update the support table and static-analysis notes in `README.md` and this guide if user behavior changed.
 
@@ -169,11 +192,12 @@ Run additional suites when affected:
 
 ```bash
 npm run test:coverage       # coverage thresholds and baseline
+npm run test:cli -- ./dist/mfx.js  # smoke test the built CLI (run npm run package first)
 npm run test:manual         # manual-flow integration
 npm run test:ui:headless    # configured and onboarding desktop flows
 ```
 
-UI tests use VS Code Extension Tester and target VS Code 1.135.0 in their test configuration. They need a display; use the headless wrapper on Linux. CI uses Node.js 24, pins Ubuntu 24.04, runs Xvfb, and temporarily relaxes AppArmor's unprivileged-user-namespace restriction so ExTester's `openResources()` second-instance CLI call can open fixture workspaces. The UI helper also waits for the workbench to settle before opening a fixture because VS Code startup is slower and race-prone under CI.
+UI tests use VS Code Extension Tester and target VS Code 1.135.0 in their test configuration. They need a display; use the headless wrapper on Linux. CI uses Node.js 24, pins Ubuntu 24.04, runs Xvfb, and temporarily relaxes AppArmor's unprivileged-user-namespace restriction so ExTester's `openResources()` second-instance CLI call can open fixture workspaces. The UI helper also waits for the workbench to settle before opening a fixture because VS Code startup is slower and race-prone under CI. A separate `cli` job builds with Node.js 24, installs the packed tarball, and runs `scripts/smoke-cli.mjs` on Node.js 18.18 and 24. The smoke test also checks the topology of the real Nx and pnpm scaffolds in `src/test/fixtures/monorepos/`, and a polyrepo configuration.
 
 For documentation-only changes, at minimum run `git diff --check` and verify relative links. Do not modify generated `dist/`, `out/`, coverage, test resources, or `.vsix` artifacts.
 

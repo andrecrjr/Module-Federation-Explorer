@@ -222,7 +222,9 @@ export function createTreeItem(element: TreeElement, isRemoteRunning: (remoteKey
     );
     treeItem.iconPath = new vscode.ThemeIcon(element.kind === 'types' ? 'symbol-type-parameter' : 'list-tree');
     treeItem.contextValue = 'manifestSection';
-    treeItem.tooltip = new vscode.MarkdownString(`## ${labels[element.kind]}\n\nFrom manifest **${element.manifestName}**`);
+    treeItem.tooltip = new vscode.MarkdownString(
+      `## ${labels[element.kind]}\n\nFrom manifest **${element.manifestName}**`
+    );
     return treeItem;
   }
 

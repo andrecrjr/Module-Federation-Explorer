@@ -9,6 +9,18 @@ export function asNode(value: unknown): AstNode | undefined {
   return typeof candidate.type === 'string' ? (value as AstNode) : undefined;
 }
 
+/** Removes TypeScript-only wrappers such as `value as Type` and `value satisfies Type`. */
+export function unwrapTypeExpression(value: unknown): AstNode | undefined {
+  let node = asNode(value);
+  while (
+    node &&
+    ['TSAsExpression', 'TSTypeAssertion', 'TSNonNullExpression', 'TSSatisfiesExpression'].includes(node.type)
+  ) {
+    node = asNode(node.expression);
+  }
+  return node;
+}
+
 export function nodeList(value: unknown): AstNode[] {
   return Array.isArray(value) ? value.map(asNode).filter((node): node is AstNode => !!node) : [];
 }

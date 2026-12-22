@@ -1,8 +1,7 @@
 import * as vscode from 'vscode';
+import { FEDERATION_WATCH_PATTERN } from '../federation/configFileRegistry';
 import { ExplorerApplication } from './explorerApplication';
 
-const CONFIG_WATCH_PATTERN =
-  '**/{webpack,vite,rsbuild,rspack}.config.{js,ts},**/module-federation.config.{js,ts},**/mf-manifest.json';
 const ROOT_CONFIG_WATCH_PATTERN = '**/.vscode/{mf-explorer.json,mf-explorer.roots.json}';
 const RELOAD_DEBOUNCE_MS = 500;
 
@@ -20,7 +19,7 @@ export function registerWatchers(application: ExplorerApplication): vscode.Dispo
     }, RELOAD_DEBOUNCE_MS);
   };
 
-  const fileWatcher = vscode.workspace.createFileSystemWatcher(CONFIG_WATCH_PATTERN);
+  const fileWatcher = vscode.workspace.createFileSystemWatcher(FEDERATION_WATCH_PATTERN);
   const rootConfigWatcher = vscode.workspace.createFileSystemWatcher(ROOT_CONFIG_WATCH_PATTERN);
   const listeners = [
     fileWatcher.onDidChange(updateOnFileChange),
@@ -28,7 +27,11 @@ export function registerWatchers(application: ExplorerApplication): vscode.Dispo
     fileWatcher.onDidDelete(updateOnFileChange),
     rootConfigWatcher.onDidChange(updateOnFileChange),
     rootConfigWatcher.onDidCreate(updateOnFileChange),
-    rootConfigWatcher.onDidDelete(updateOnFileChange)
+    rootConfigWatcher.onDidDelete(updateOnFileChange),
+    // Federation can be declared in files with any name, which the pattern above does not cover.
+    vscode.workspace.onDidSaveTextDocument(({ uri }) => {
+      if (application.usesConfigurationFile(uri.fsPath)) updateOnFileChange(uri);
+    })
   ];
 
   return [

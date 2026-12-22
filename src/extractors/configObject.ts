@@ -1,5 +1,5 @@
 import type { AstNode } from '../parser/astUtils';
-import { asNode, getIdentifierName, getProgramBody } from '../parser/astUtils';
+import { asNode, getIdentifierName, getProgramBody, unwrapTypeExpression } from '../parser/astUtils';
 
 type DeclarationIndex = Map<string, AstNode | undefined>;
 
@@ -21,9 +21,8 @@ function resolveConfigExpressionToObjectWithIndex(
   const node = asNode(expression);
   if (!node) return undefined;
   if (node.type === 'ObjectExpression') return node;
-  if (node.type === 'TSAsExpression' || node.type === 'TSTypeAssertion' || node.type === 'TSNonNullExpression') {
-    return resolveConfigExpressionToObjectWithIndex(node.expression, declarationIndex, seen);
-  }
+  const unwrapped = unwrapTypeExpression(node);
+  if (unwrapped !== node) return resolveConfigExpressionToObjectWithIndex(unwrapped, declarationIndex, seen);
   const identifier = getIdentifierName(node);
   if (identifier) {
     if (seen.has(identifier)) return undefined;

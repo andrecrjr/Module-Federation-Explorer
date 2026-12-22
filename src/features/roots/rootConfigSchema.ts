@@ -7,7 +7,7 @@ function isJsonRecord(value: unknown): value is JsonRecord {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-const ROOT_CONFIG_TYPES = new Set(['webpack', 'vite', 'modernjs', 'rsbuild', 'rspack', 'external']);
+const ROOT_CONFIG_TYPES = new Set(['webpack', 'vite', 'modernjs', 'rsbuild', 'rspack', 'other', 'external']);
 const MANIFEST_SOURCE_KINDS = new Set(['local', 'url']);
 
 function optionalString(record: JsonRecord, key: string): boolean {

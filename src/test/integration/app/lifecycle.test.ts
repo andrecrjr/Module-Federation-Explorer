@@ -55,7 +55,7 @@ suite('Application lifecycle', () => {
       logError: () => {}
     } as unknown as ExplorerApplication;
 
-    scheduleOnboarding(context, application, 10);
+    scheduleOnboarding(context, application, async () => [], 10);
     disposeAll(subscriptions);
     await wait(25);
 
@@ -73,7 +73,7 @@ suite('Application lifecycle', () => {
     const watchers = registerWatchers(application);
     subscriptions.push(...watchers);
 
-    assert.equal(watchers.length, 9);
+    assert.equal(watchers.length, 10);
     disposeAll(subscriptions);
   });
 });

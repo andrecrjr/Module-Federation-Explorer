@@ -1,0 +1,13 @@
+*
+!dist/
+!dist/extension.js
+!dist/mfx.js
+!media/
+!media/**
+!.agents/
+!.agents/skills/
+!.agents/skills/module-federation-explorer/
+!.agents/skills/module-federation-explorer/SKILL.md
+!README.md
+!LICENSE.md
+!package.json

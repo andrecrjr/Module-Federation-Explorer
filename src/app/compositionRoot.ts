@@ -18,8 +18,9 @@ import { registerTerminalLifecycle, scheduleOnboarding } from './lifecycle';
 import { registerWatchers } from './registerWatchers';
 import { ExplorerStore } from '../features/explorer/explorerStore';
 import { UnifiedModuleFederationProvider } from '../features/explorer/unifiedTreeProvider';
+import { detectModuleFederationProjects } from '../features/onboarding';
 import { ConfigurationService } from '../configurationService';
-import { createVscodeDiscoveryDependencies } from '../federation/configFileRegistry';
+import { createVscodeDiscoveryDependencies } from '../infrastructure/vscode/federationDiscovery';
 import { ManifestDiscoveryService } from '../federation/manifestDiscoveryService';
 import { DependencyGraphManager } from '../features/graph/dependencyGraph';
 import { DialogUtils } from '../infrastructure/vscode/dialogUtils';
@@ -134,7 +135,14 @@ export function createDefaultExplorerApplicationServices(
       logger,
       repository: new JsonRootConfigRepository()
     }),
-    configurationService: new ConfigurationService(),
+    configurationService: new ConfigurationService({
+      ...vscodeDiscovery,
+      enrichRemote: async (remote, configPath) => {
+        const configType =
+          remote.configType === 'vite' || remote.configType === 'rsbuild' ? remote.configType : 'webpack';
+        return detectPackageManagerAndStartCommand(path.resolve(path.dirname(configPath), remote.folder), configType);
+      }
+    }),
     manifestLoader: new ManifestDiscoveryService({
       workspaceRoot,
       findFiles: vscodeDiscovery.findFiles,
@@ -201,7 +209,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<Extens
       context.subscriptions.push(...registerCommands(context, application));
       context.subscriptions.push(...registerWatchers(application));
       registerTerminalLifecycle(context, application);
-      scheduleOnboarding(context, application);
+      scheduleOnboarding(context, application, () =>
+        detectModuleFederationProjects(
+          (vscode.workspace.workspaceFolders ?? []).map(folder => folder.uri.fsPath),
+          createVscodeDiscoveryDependencies()
+        )
+      );
       void application.initializeFeedback().catch(error => {
         application.logError('Failed to initialize feedback', error);
       });

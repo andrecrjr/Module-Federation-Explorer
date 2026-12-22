@@ -42,6 +42,7 @@ npm run package
 npm run clean:test
 npm run test:headless
 npm run test:coverage
+npm run test:cli -- ./dist/mfx.js
 npm run test:manual
 npm run test:ui
 npm run test:ui:headless
@@ -49,6 +50,8 @@ npm run vsce
 ```
 
 Desktop UI tests use VS Code Extension Tester and need a graphical display. On headless Linux, use `npm run test:ui:headless`.
+
+`npm run test:cli` smoke tests a built or installed `mfx`; run `npm run package` first. CI installs the packed tarball and runs it on Node.js 18.18 and 24.
 
 `make package` is kept as an alias for `make vsce`. The generated `.vsix` can be installed with `make install` or through the VS Code Extensions view.
 
